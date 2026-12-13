@@ -1,7 +1,7 @@
 {
   "name": "skadi",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Work in existing Skadi audits with evidence, AI Review, and CPA follow-ups.",
   "skills": "./skills/",
-  "mcpServers": "./.mcp.json"
+  "mcpServers": "./codex.mcp.json"
 }

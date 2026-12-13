@@ -1,8 +1,13 @@
 {
   "mcpServers": {
     "skadi": {
-      "type": "http",
-      "url": "https://mcp.skadi.ai/mcp"
+      "command": "/usr/bin/python3",
+      "args": [
+        "-I",
+        "-S",
+        "-B",
+        "${CLAUDE_PLUGIN_ROOT}/client/main.py"
+      ]
     }
   }
 }

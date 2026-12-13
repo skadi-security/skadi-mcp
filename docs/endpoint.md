@@ -1,30 +1,31 @@
-# Endpoint and configuration contract
+# Plugin and endpoint contract
 
-Skadi MCP uses Streamable HTTP. The default client URL is the planned production endpoint, `https://mcp.skadi.ai/mcp`. During preview, use only the canonical HTTPS URL supplied for the approved environment. The server URL in `plugins/skadi/.mcp.json` is shared by Codex CLI and Claude Code. It contains a single HTTP server named `skadi` and uses OAuth discovery.
+The plugin exposes one MCP stdio server named `skadi`. Codex resolves `cwd` from `plugins/skadi/codex.mcp.json` against the installed plugin directory. Claude Code expands `${CLAUDE_PLUGIN_ROOT}` in `.mcp.json`. Both launch `/usr/bin/python3 -I -S -B` and the same packaged entry point. No packages are downloaded at launch. Use a trusted release, plugin cache and marketplace.
 
-## Marketplace layout
+`python3 -I -B scripts/package-skadi-plugins.py <new-directory>` reproduces both marketplace catalogs, both plugin manifests, launch configurations, skill and client. The generator copies a fixed list of files. Only `client/endpoint.txt` varies with `--url`. The URL must use a lowercase HTTPS hostname, optional non-default port and exact path `/mcp`. The planned default is `https://mcp.skadi.ai/mcp`. Use an approved service with a certificate trusted by the Mac system CA bundle. For disposable localhost tests only, the process accepts an absolute `SSL_CERT_FILE` CA bundle. HTTP redirects are disabled in the client.
 
-- Codex discovers the repository catalog at `.agents/plugins/marketplace.json` and loads `plugins/skadi/.codex-plugin/plugin.json`.
-- Claude Code discovers `.claude-plugin/marketplace.json` and loads `plugins/skadi/.claude-plugin/plugin.json`.
-- Both catalogs use the relative path `./plugins/skadi`. Both plugins share `plugins/skadi/.mcp.json` and `plugins/skadi/skills/skadi/SKILL.md`.
+The bundled `client/catalog.json` is the public service's 23-tool discovery result, available before login. Update it with the matching server release and compare with authenticated `tools/list`. Workflow calls go to the stateless JSON Streamable HTTP endpoint using protocol 2025-11-25. The local server also provides `skadi_connect`, `skadi_disconnect` and `upload_local_evidence`. Local upload arguments never go to a remote path tool.
 
-Run `python3 scripts/package-skadi-plugins.py <new-directory>` from the source package to reproduce the marketplace layout. Add `--url https://localhost:15181/mcp` for an approved local HTTPS instance. For a given URL the six generated files are byte-identical. The URL must use HTTPS and end in `/mcp`, without user information, a query, or a fragment.
+## Browser authorization
 
-## Service discovery and authorization
+The resource is the full MCP URL. Its origin is both issuer and authority for these routes.
 
-Let `ORIGIN` be the HTTPS scheme and authority from the MCP URL, including its port when specified. The issuer is `ORIGIN` and the OAuth resource is `ORIGIN/mcp`.
-
-| Request on the MCP origin | Purpose |
+| Route | Use |
 | --- | --- |
-| `POST /mcp` | MCP requests. An anonymous request receives HTTP 401 and a Bearer challenge pointing to the protected-resource document. |
-| `GET /.well-known/oauth-protected-resource/mcp` | Advertises the OAuth resource, authorization server, and supported scopes. |
-| `GET /.well-known/oauth-authorization-server` | Advertises the issuer, OAuth endpoints, and client registration capabilities. |
-| `GET /authorize` | Starts browser authorization. |
-| `POST /register`, `POST /token`, `POST /revoke` | Registers eligible public clients, issues or refreshes tokens, and revokes a grant. |
-| `POST /mcp/uploads/{operation_id}` | Accepts multipart `files` with the upload session’s grant token. Use the exact session URL returned by Skadi. |
+| `/.well-known/oauth-protected-resource/mcp` | Verify the resource, issuer, supported scopes and header authentication |
+| `/.well-known/oauth-authorization-server` | Verify issuer, endpoints, client authentication and S256 support |
+| `/register` | Register a public client with the exact ephemeral IPv4 loopback callback |
+| `/authorize` | Open browser sign-in with state, PKCE challenge and resource |
+| `/token`, `/revoke` | Exchange a bound code, rotate refresh credentials or revoke |
+| `/mcp` | Call authorized workflow tools |
+| `/mcp/uploads/{operation_id}` | Submit one multipart `files` part on the same grant |
 
-Skadi uses authorization code with PKCE S256 for native public clients. It supports the designated Codex and Claude client metadata documents and loopback redirects for dynamically registered clients. Clients should follow the advertised metadata and keep the resource URL consistent throughout authorization and MCP requests. The browser workspace can have a separate origin. It hosts Skadi sign-in, the policy, consent, approvals, and Connected apps. [MCP authorization](https://modelcontextprotocol.io/specification/latest/basic/authorization)
+The browser can visit a separate Skadi workspace origin for consent, policy and approvals. The callback validates Host, path, state and issuer. One connection is shared per endpoint and macOS user. Security.framework stores credentials in Keychain. Calls serialize under a private directory lock. Before attempting rotation the plugin marks the old refresh credential spent. An interrupted exchange requires reconnecting. Existing processes refuse to switch silently to a different registration.
 
-For a Skadi-operated instance, the server’s MCP origin is the HTTPS origin without a path. Its hostname must be in the serving host allowlist. The browser workspace base URL is the origin serving Skadi sign-in and consent. The server requires the CPA submission gate to be enforced. The MCP origin is disabled by default. Client configuration only takes the full `/mcp` URL.
+## Upload recovery
 
-GitHub source publication makes the marketplace files available to clone or install. OpenAI and Anthropic catalog submissions have separate package and service review requirements. The live HTTPS endpoint, browser sign-in, and approved OAuth client and redirect settings must be available for any catalog release. [OpenAI plugin submission](https://developers.openai.com/plugins/deploy/submission) · [Claude Code marketplace hosting](https://code.claude.com/docs/en/plugins/create-marketplace#host-your-marketplace)
+The plugin checks the directory and file metadata, opens a server session and verifies the live audit and operation before reading bytes. It checks the selected file again at open and after reading. A concurrent remote revocation can occur between preflight and transfer. The server checks authority again on POST. The plugin builds the upload destination from the configured origin and validated operation ID. It never follows a supplied alternate URL.
+
+Private files under `~/.skadi-mcp` preserve operation IDs and hashes binding retries to the endpoint, registration, audit, path and file. Keep this directory across upgrades. Deleting it removes local retry protection. If a reply is lost, the client checks the existing receipt. A waiting session can accept the original bytes on an explicit retry. Running, expired, unknown or partial results require inspection. Server receipts have limited retention. Losing a receipt never authorizes a new automatic upload.
+
+Run `/usr/bin/python3 -I -B -m unittest discover -s tests -v` from the checkout on macOS. Tests use disposable directories and synthetic responses.

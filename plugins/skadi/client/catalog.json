@@ -1,0 +1,996 @@
+[
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "List the audits selected in Skadi consent and still assigned to this account.",
+    "inputSchema": {
+      "properties": {
+        "offset": {
+          "default": 0,
+          "maximum": 10000,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 50,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "type": "object",
+      "title": "list_engagementsArguments"
+    },
+    "name": "list_engagements",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "list_engagementsDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Get the name, audit period, framework, and standing of a granted audit.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engagement_id"
+      ],
+      "type": "object",
+      "title": "get_engagementArguments"
+    },
+    "name": "get_engagement",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "get_engagementDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Create a 10-minute upload session for a file, batch, or ZIP in one audit.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 8,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Idempotency Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engagement_id",
+        "idempotency_key"
+      ],
+      "type": "object",
+      "title": "create_evidence_uploadArguments"
+    },
+    "name": "create_evidence_upload",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "create_evidence_uploadDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Read the upload receipt with per-file results. Use list_evidence for current processing.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "operation_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "title": "Operation Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engagement_id",
+        "operation_id"
+      ],
+      "type": "object",
+      "title": "get_evidence_uploadArguments"
+    },
+    "name": "get_evidence_upload",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "get_evidence_uploadDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "List evidence metadata and current intake status in a granted audit.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "offset": {
+          "default": 0,
+          "maximum": 10000,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 50,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "engagement_id"
+      ],
+      "type": "object",
+      "title": "list_evidenceArguments"
+    },
+    "name": "list_evidence",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "list_evidenceDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Read one evidence record and optionally numbered lines such as 1-20.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "evidence_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "lines": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lines"
+        }
+      },
+      "required": [
+        "engagement_id",
+        "evidence_id"
+      ],
+      "type": "object",
+      "title": "get_evidenceArguments"
+    },
+    "name": "get_evidence",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "get_evidenceDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Retry failed intake for one file. Follow its intake status with get_evidence.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "evidence_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 8,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Idempotency Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engagement_id",
+        "evidence_id",
+        "idempotency_key"
+      ],
+      "type": "object",
+      "title": "retry_evidence_processingArguments"
+    },
+    "name": "retry_evidence_processing",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "retry_evidence_processingDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Queue an Enterprise Map build. Acknowledge evidence gaps only after the user agrees.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 8,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "rebuild": {
+          "default": false,
+          "title": "Rebuild",
+          "type": "boolean"
+        },
+        "acknowledge_missing_evidence_needs": {
+          "anyOf": [
+            {
+              "items": {
+                "enum": [
+                  "system_description",
+                  "security_policies",
+                  "risks_and_controls",
+                  "people_and_roles",
+                  "vendors_and_subprocessors",
+                  "period_records"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Acknowledge Missing Evidence Needs"
+        }
+      },
+      "required": [
+        "engagement_id",
+        "idempotency_key"
+      ],
+      "type": "object",
+      "title": "start_map_buildArguments"
+    },
+    "name": "start_map_build",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "start_map_buildDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Read the effective Enterprise Map, including open matches and evidence citations.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engagement_id"
+      ],
+      "type": "object",
+      "title": "get_enterprise_mapArguments"
+    },
+    "name": "get_enterprise_map",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "get_enterprise_mapDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Read the current client-side risk register.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engagement_id"
+      ],
+      "type": "object",
+      "title": "list_risksArguments"
+    },
+    "name": "list_risks",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "list_risksDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Create a browser approval for the current immutable map version.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 8,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Idempotency Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engagement_id",
+        "idempotency_key"
+      ],
+      "type": "object",
+      "title": "confirm_enterprise_mapArguments"
+    },
+    "name": "confirm_enterprise_map",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "confirm_enterprise_mapDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Read the control register, including links between risks and controls.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engagement_id"
+      ],
+      "type": "object",
+      "title": "list_controlsArguments"
+    },
+    "name": "list_controls",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "list_controlsDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Read one control, including its evidence links, answers and latest saved assessment.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "control_key": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Control Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engagement_id",
+        "control_key"
+      ],
+      "type": "object",
+      "title": "get_controlArguments"
+    },
+    "name": "get_control",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "get_controlDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Append one explanation or link one evidence file to a control in the audit.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "control_key": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Control Key",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 8,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "explanation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Explanation"
+        },
+        "evidence_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_.:@ -]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence Id"
+        }
+      },
+      "required": [
+        "engagement_id",
+        "control_key",
+        "idempotency_key"
+      ],
+      "type": "object",
+      "title": "update_control_responseArguments"
+    },
+    "name": "update_control_response",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "update_control_responseDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Queue AI Review for the named controls or the existing list if omitted.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 8,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "control_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_.:@ -]+$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Control Ids"
+        }
+      },
+      "required": [
+        "engagement_id",
+        "idempotency_key"
+      ],
+      "type": "object",
+      "title": "start_ai_reviewArguments"
+    },
+    "name": "start_ai_review",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "start_ai_reviewDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Read draft AI Review results and freshness. Get a single control for detailed citations.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "detail": {
+          "default": "list",
+          "enum": [
+            "list",
+            "summary",
+            "full"
+          ],
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engagement_id"
+      ],
+      "type": "object",
+      "title": "get_ai_review_resultsArguments"
+    },
+    "name": "get_ai_review_results",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "get_ai_review_resultsDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Follow a durable operation ID returned by a tool, including individual work statuses.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "operation_id": {
+          "pattern": "^[0-9a-f]{32}$",
+          "title": "Operation Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engagement_id",
+        "operation_id"
+      ],
+      "type": "object",
+      "title": "get_operationArguments"
+    },
+    "name": "get_operation",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "get_operationDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Read the exact package version and its submission standing before asking for approval.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engagement_id"
+      ],
+      "type": "object",
+      "title": "get_cpa_submission_previewArguments"
+    },
+    "name": "get_cpa_submission_preview",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "get_cpa_submission_previewDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Ask an eligible person to confirm a pinned CPA handover in Skadi.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 8,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Idempotency Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engagement_id",
+        "idempotency_key"
+      ],
+      "type": "object",
+      "title": "submit_to_cpaArguments"
+    },
+    "name": "submit_to_cpa",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "submit_to_cpaDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Read the pinned CPA submission and its standing independently of draft results.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engagement_id"
+      ],
+      "type": "object",
+      "title": "get_cpa_review_statusArguments"
+    },
+    "name": "get_cpa_review_status",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "get_cpa_review_statusDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "List CPA requests visible to the audit's client workspace.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "offset": {
+          "default": 0,
+          "maximum": 10000,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 50,
+          "maximum": 100,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "engagement_id"
+      ],
+      "type": "object",
+      "title": "list_cpa_requestsArguments"
+    },
+    "name": "list_cpa_requests",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "list_cpa_requestsDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Read the replies and attachments in one CPA request thread.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "request_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Request Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engagement_id",
+        "request_id"
+      ],
+      "type": "object",
+      "title": "get_cpa_requestArguments"
+    },
+    "name": "get_cpa_request",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "get_cpa_requestDictOutput"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Send the client's reply to a CPA thread with optional evidence IDs from that audit.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "request_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Request Id",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 8,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text"
+        },
+        "evidence_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_.:@ -]+$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence Ids"
+        }
+      },
+      "required": [
+        "engagement_id",
+        "request_id",
+        "idempotency_key"
+      ],
+      "type": "object",
+      "title": "reply_to_cpa_requestArguments"
+    },
+    "name": "reply_to_cpa_request",
+    "outputSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "title": "reply_to_cpa_requestDictOutput"
+    }
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "skadi": {
+      "command": "/usr/bin/python3",
+      "cwd": "./",
+      "args": [
+        "-I",
+        "-S",
+        "-B",
+        "client/main.py"
+      ]
+    }
+  }
+}
