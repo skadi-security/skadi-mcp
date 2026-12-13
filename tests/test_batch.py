@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
+import zipfile
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins/skadi/client"))
@@ -341,4 +342,200 @@ class BatchTests(unittest.TestCase):
         Path(path).unlink()
         self.assertEqual(self.server.call("upload_local_evidence", args), completed)
         self.assertEqual(self.batch(self.paths, idempotency_key=key)["error"]["code"], "retry_conflict")
+        self.assertEqual(len(self.service.posts), 1)
+
+    def test_late_preflight_does_not_claim_the_waiting_operation(self):
+        large = Path(self.paths[1])
+        os.truncate(large, evidence.LIMIT - 241 - len(large.name))
+        original = self.service.call
+
+        def slow_lookup(token, name, args):
+            result = original(token, name, args)
+            if len(self.service.checked) == 2:
+                # Enough for a small file, insufficient for a maximum body.
+                self.service.deadline = time.monotonic() + 14
+            return result
+
+        self.service.call = slow_lookup
+        with patch.object(evidence, "read_checked", wraps=evidence.read_checked) as read:
+            paused = self.batch(self.paths[:2])
+            self.assertEqual(read.call_count, 1)
+        waiting = paused["results"][1]
+        self.assertEqual(waiting["operation_status"], "waiting_for_upload")
+        self.assertEqual(waiting["code"], "time_limit")
+        self.assertEqual(len(self.service.posts), 1)
+        self.server = server(self.service)
+
+        def consume(path, token, upload):
+            mime, length, chunks = upload
+            self.assertEqual(sum(map(len, chunks)), length)
+            self.assertEqual(length, evidence.LIMIT)
+            op = path.split("/")[-1]
+            self.assertEqual(op, waiting["operation_id"])
+            self.service.operations[op].update(
+                status="complete",
+                items=[{"status": "captured", "evidence_id": op, "intake_status": "processing"}],
+            )
+            return self.service.operations[op]
+
+        self.service.request = consume
+        self.assertEqual(self.batch(self.paths[:2])["status"], "complete")
+        self.assertEqual(len(self.service.created), 2)
+
+    def test_slow_disk_or_tls_connect_never_sends_headers(self):
+        original = evidence.read_checked
+
+        def slow_copy(*args):
+            digest = original(*args)
+            self.service.deadline = time.monotonic() + 1
+            return digest
+
+        with patch.object(evidence, "read_checked", slow_copy):
+            first = self.batch(self.paths[:1])["results"][0]
+        self.assertEqual(first["code"], "time_limit")
+        self.assertFalse(self.service.posts)
+        self.service.host = "example.org"
+        self.service.tls = Mock()
+
+        def connected():
+            self.service.deadline = time.monotonic() + 1
+
+        with (
+            patch("http.client.HTTPSConnection") as connection,
+            patch.object(self.service, "request", Service.request.__get__(self.service)),
+        ):
+            conn = connection.return_value
+            conn.connect.side_effect = connected
+            second = self.batch(self.paths[:1])["results"][0]
+            conn.connect.assert_called_once()
+            conn.request.assert_not_called()
+            conn.close.assert_called_once()
+        self.assertEqual(second, first)
+        self.assertEqual(self.batch(self.paths[:1])["status"], "complete")
+        self.assertEqual(len(self.service.posts), 1)
+        self.assertEqual(len(self.service.created), 1)
+
+    def test_three_slow_prior_lookups_cannot_starve_last_file_on_restart(self):
+        self.service.replies = [None, None, lambda: setattr(self.service, "deadline", time.monotonic())]
+        paused = self.batch(self.paths)
+        self.assertEqual(paused["totals"]["complete"], 3)
+        original = self.service.call
+
+        def slow(*args):
+            result = original(*args)
+            self.service.deadline -= 14.1
+            return result
+
+        self.service.call = slow
+        self.service.checked.clear()
+        seen = set()
+        for _ in range(3):
+            self.server = server(self.service)
+            result = self.batch(self.paths)
+            self.assertEqual(result["totals"]["complete"], 4)
+            self.assertEqual(result["totals"]["captured"], 4)
+            self.assertEqual([row["index"] for row in result["results"]], list(range(4)))
+            for row in result["results"]:
+                if "items" not in row:
+                    self.assertEqual(row["code"], "details_deferred")
+                    self.assertNotIn("operation_id", row)
+            seen.update(row["index"] for row in result["results"] if "items" in row)
+        self.assertEqual(seen, set(range(4)))
+        self.assertEqual(self.service.checked[0], self.service.created[3][:32])
+        self.assertEqual(len(self.service.posts), 4)
+        self.assertEqual(len(self.service.created), 4)
+
+    def test_resume_denied_does_not_emit_cached_receipts_or_switch_grants(self):
+        self.service.replies = [lambda: setattr(self.service, "deadline", time.monotonic())]
+        first = self.batch(self.paths)["results"][0]
+        self.server = server(self.service)
+        with patch.object(
+            self.service, "call", side_effect=Refused("policy_acceptance_required", "Review policy.")
+        ):
+            denied = self.batch(self.paths)
+        self.assertEqual(denied["results"][0]["status"], "recorded")
+        self.assertNotIn(first["operation_id"], json.dumps(denied))
+        self.assertNotIn("items", denied["results"][0])
+        self.assertIsNone(self.service.grant)
+        self.service.grant = {"client": "other", "access": "changed", "expires": time.time() + 600}
+        self.server = server(self.service)
+        self.assertEqual(self.batch(self.paths)["error"]["code"], "retry_conflict")
+        self.assertEqual(len(self.service.posts), 1)
+
+    def test_terminal_receipts_do_not_reopen_when_missing_or_waiting_again(self):
+        self.batch(self.paths[:1])
+        op = self.service.checked[0]
+        self.service.operations[op].update(status="waiting_for_upload")
+        self.assertEqual(self.batch(self.paths[:1])["results"][0]["code"], "operation_mismatch")
+        with patch.object(
+            self.service, "call", return_value=main.result({"error": {"code": "not_found"}})
+        ):
+            self.assertEqual(self.batch(self.paths[:1])["results"][0]["code"], "receipt_missing")
+        self.assertEqual(len(self.service.created), 1)
+        self.assertEqual(len(self.service.posts), 1)
+
+    def test_empty_and_directory_only_archives_are_terminal_no_capture(self):
+        archives = []
+        for i in range(2):
+            archive = self.root / f"Archive{i}.ZIP"
+            with zipfile.ZipFile(archive, "w") as z:
+                if i:
+                    z.writestr("Folder/", b"")
+            archives.append(str(archive))
+
+        def empty():
+            self.service.operations[self.service.checked[-1]]["items"] = []
+
+        def lost():
+            empty()
+            raise TimeoutError
+
+        self.service.replies = [empty, lost, None, empty]
+        paths = archives + [self.paths[2]]
+        result = self.batch(paths)
+        self.assertEqual([r.get("code") for r in result["results"]], ["empty_zip", "empty_zip", None])
+        self.assertEqual(result["totals"]["captured"], 1)
+        self.assertEqual(result["totals"]["failed"], 2)
+        self.assertEqual(self.batch(paths), result)
+        args = {"engagement_id": "example", "file_path": archives[0]}
+        single = self.server.call("upload_local_evidence", args)["structuredContent"]
+        self.assertEqual(single["status"], "failed")
+        self.assertEqual(single["operation_status"], "complete")
+        self.assertEqual(single["code"], "empty_zip")
+        self.assertEqual(single["items"], [])
+        self.assertEqual(len(self.service.posts), 4)
+        value = self.service.operations[self.service.checked[-1]]
+        with self.assertRaises(Refused):
+            evidence.receipt(value, "example", value["operation_id"], Path(self.paths[2]))
+        with self.assertRaises(Refused):
+            evidence.receipt({**value, "items": {}}, "example", value["operation_id"], Path(archives[0]))
+
+    def test_four_full_zip_receipts_keep_state_bounded_and_reuse_operations(self):
+        def full():
+            self.service.operations[self.service.checked[-1]]["items"] = [
+                {
+                    "status": "already_captured",
+                    "evidence_id": f"{index:032x}",
+                    "intake_status": "processing",
+                }
+                for index in range(16)
+            ]
+
+        self.service.replies = [full] * 4
+        paths = [str(Path(p).rename(Path(p).with_suffix(".zip"))) for p in self.paths]
+        result = self.batch(paths)
+        self.assertEqual(result["totals"]["captured"], 64)
+        state = storage.HOME / ".skadi-mcp" / storage.digest(URL, ["example", paths])
+        self.assertLess(state.stat().st_size, 4096)
+        self.assertNotIn("evidence_id", state.read_text())
+        self.server = server(self.service)
+        self.assertEqual(self.batch(paths), result)
+        self.assertEqual(len(self.service.posts), 4)
+
+    def test_repeated_case_alias_points_to_original_index(self):
+        alias = self.root / "item0.txt"
+        if not alias.exists() or not alias.samefile(self.paths[0]):
+            self.skipTest("case-sensitive filesystem")
+        rows = self.batch([self.paths[0], str(alias), str(alias), self.paths[0]])["results"]
+        self.assertEqual([r.get("duplicate_of") for r in rows], [None, 0, 0, 0])
         self.assertEqual(len(self.service.posts), 1)

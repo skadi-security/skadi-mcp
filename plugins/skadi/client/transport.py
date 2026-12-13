@@ -61,8 +61,19 @@ def interrupt(sock):
         pass
 
 
+def transfer_window(length):
+    # Allow response time plus a 2 MiB/s transfer within a fresh 45 s call.
+    return 8 + length / (2 * 1024 * 1024)
+
+
+def fits_budget(service, length):
+    deadline = getattr(service, "deadline", None)
+    return deadline is None or deadline - time.monotonic() >= transfer_window(length)
+
+
 class Service:
     deadline = None
+    next_request = 0
 
     @contextmanager
     def batch_budget(self):
@@ -109,6 +120,14 @@ class Service:
         if upload:
             headers["Content-Type"], length, body = upload
             headers["Content-Length"] = str(length)
+        if self.deadline is not None:
+            # The preview shares a three-request/s source limit across routes.
+            delay = self.next_request - time.monotonic()
+            if delay > 0:
+                require(self.remaining(1) > delay, "time_limit", TIME_LIMIT)
+                time.sleep(delay)
+        if upload:
+            require(fits_budget(self, length), "time_limit", TIME_LIMIT)
         timeout = self.remaining(85 if upload else 20)
         conn = http.client.HTTPSConnection(self.host, timeout=timeout, context=self.tls)
         timer = None
@@ -118,6 +137,12 @@ class Service:
                 timer = threading.Timer(self.remaining(timeout), interrupt, (conn.sock,))
                 timer.daemon = True
                 timer.start()
+            # DNS and TLS can consume the remaining margin. The server can
+            # claim the operation as soon as headers arrive, before any bytes.
+            if upload:
+                require(fits_budget(self, length), "time_limit", TIME_LIMIT)
+            if self.deadline is not None:
+                self.next_request = time.monotonic() + 0.35
             try:
                 conn.request("POST" if body is not None else "GET", path, body, headers)
             except BrokenPipeError:

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import storage
 from storage import digest, private_directory
-from transport import CAPACITY, Refused, require
+from transport import CAPACITY, Refused, fits_budget, require, transfer_window
 
 LIMIT = 32 * 1024 * 1024
 CHUNK = 64 * 1024
@@ -198,7 +198,7 @@ def operation(value, audit, expected=None):
     return op
 
 
-def receipt(value, audit, op):
+def receipt(value, audit, op, path):
     operation(value, audit, op)
     status = value["status"]
     require(
@@ -209,8 +209,19 @@ def receipt(value, audit, op):
         result["message"] = UNKNOWN
         return result
     items = []
-    require(1 <= len(value["items"]) <= 16)
+    require(isinstance(value.get("items"), list) and len(value["items"]) <= 16)
+    if not value["items"]:
+        require(path.suffix.lower() == ".zip")
+        return {
+            **result,
+            "status": "failed",
+            "operation_status": "complete",
+            "items": [],
+            "code": "empty_zip",
+            "message": "No files were captured. Check the ZIP contents before selecting a new upload.",
+        }
     for row in value["items"]:
+        require(isinstance(row, dict))
         evidence = row.get("evidence_id")
         intake = row.get("intake_status")
         require(
@@ -301,56 +312,64 @@ def create(service, token, audit, key, siblings):
     return op
 
 
-def check_lifetime(session, grant):
-    require(session["expires_at"] > time.time() + 5, "expired", UNKNOWN)
+def check_lifetime(session, grant, window):
+    require(session["expires_at"] > time.time() + window, "expired", UNKNOWN)
     require(
-        grant.get("expires", float("inf")) > time.time() + 5,
+        grant.get("expires", float("inf")) > time.time() + window,
         "token_expiring",
         "Retry unchanged to refresh access.",
     )
 
 
+def lookup(service, token, audit, op):
+    result = service.call(token, "get_evidence_upload", {"engagement_id": audit, "operation_id": op})
+    value = result.get("structuredContent", {})
+    operation(value, audit, op)
+    require(not result.get("isError"))
+    return value
+
+
+def deferred(session, audit, op, path):
+    result = receipt(session, audit, op, path)
+    result.update(
+        code="time_limit", message="No POST sent. Retry unchanged for a fresh transfer window."
+    )
+    return result
+
+
 def transfer(service, grant, records, audit, path, saved, commit, siblings=()):
     """Use only the reserved selection. Never turn a missing receipt into a fresh create."""
     token = grant["access"]
-
-    def check(op):
-        result = service.call(token, "get_evidence_upload", {"engagement_id": audit, "operation_id": op})
-        value = result.get("structuredContent", {})
-        operation(value, audit, op)
-        require(not result.get("isError"))
-        return value
-
-    # After an interrupted batch POST, resolve uncertainty before considering
-    # the local file. A completed operation belongs to the original selection.
-    # If still waiting, check again under the pinned directory before reading.
-    if siblings and "content" in saved:
-        op = saved["operation"]
-        session = check(op)
-        if session["status"] != "waiting_for_upload":
-            return receipt(session, audit, op)
-
     with ExitStack() as stack:
         try:
             directory, info = stack.enter_context(source(path))
+            require(saved["selected"] == digest(fingerprint(info)), "retry_conflict", CONFLICT)
         except Refused as error:
-            if siblings or error.code != "file_missing" or "operation" not in saved:
+            # Resolve an interrupted POST even if the source has since changed.
+            # Never turn a still-waiting receipt into permission to substitute.
+            if "operation" not in saved or not (
+                error.code == "file_missing" or (siblings and "content" in saved)
+            ):
                 raise
             op = saved["operation"]
-            session = check(op)
+            session = lookup(service, token, audit, op)
             if session["status"] == "waiting_for_upload":
                 raise
-            return receipt(session, audit, op)
+            return receipt(session, audit, op, path)
 
-        require(saved["selected"] == digest(fingerprint(info)), "retry_conflict", CONFLICT)
         if "operation" not in saved:
             saved["operation"] = create(service, token, audit, saved["creation_key"], siblings)
             commit()
         op = saved["operation"]
-        session = check(op)
+        session = lookup(service, token, audit, op)
         if session["status"] != "waiting_for_upload":
-            return receipt(session, audit, op)
-        check_lifetime(session, grant)
+            return receipt(session, audit, op, path)
+        _, head, tail = framing(path.name)
+        length = len(head) + info.st_size + len(tail)
+        window = transfer_window(length) if siblings else 5
+        check_lifetime(session, grant, window)
+        if not fits_budget(service, length):
+            return deferred(session, audit, op, path)
         try:
             snapshot = stack.enter_context(records.snapshot())
             try:
@@ -368,13 +387,17 @@ def transfer(service, grant, records, audit, path, saved, commit, siblings=()):
         require(saved.get("content", content) == content, "retry_conflict", CONFLICT)
         saved["content"] = content
         commit()
-        check_lifetime(session, grant)
+        check_lifetime(session, grant, window)
+        if not fits_budget(service, length):
+            return deferred(session, audit, op, path)
         try:
             value = service.request(
                 "/mcp/uploads/" + op, token=token, upload=multipart(path.name, snapshot, info.st_size)
             )
-            return receipt(value, audit, op)
+            return receipt(value, audit, op, path)
         except Refused as failure:
+            if failure.code == "time_limit":
+                return deferred(session, audit, op, path)
             if failure.code in AUTH_ERRORS:
                 raise
             reason = failure
@@ -383,7 +406,7 @@ def transfer(service, grant, records, audit, path, saved, commit, siblings=()):
 
     # Reconcile once after a dropped reply. Never resend during this call.
     try:
-        reconciled = receipt(check(op), audit, op)
+        reconciled = receipt(lookup(service, token, audit, op), audit, op, path)
     except Refused as error:
         if error.code in AUTH_ERRORS or error.code in ("upload_denied", "capacity"):
             raise
@@ -392,6 +415,6 @@ def transfer(service, grant, records, audit, path, saved, commit, siblings=()):
         reconciled = None
     if reconciled is None:
         reconciled = {"engagement_id": audit, "operation_id": op, "status": "outcome_unknown"}
-    if reconciled["status"] != "complete":
+    if reconciled["status"] != "complete" and reconciled.get("code") != "empty_zip":
         reconciled.update(code=reason.code, message=reason.message + " " + UNKNOWN)
     return reconciled
