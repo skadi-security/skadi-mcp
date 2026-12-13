@@ -1,6 +1,6 @@
 # Skadi MCP
 
-Use Codex CLI or Claude Code with existing Skadi SOC 2 audits. Version 0.2.1 starts one local stdio plugin, connects to Skadi over HTTPS and shares one browser authorization between both harnesses on this Mac. You can upload a selected file by path, follow processing, review drafts and prepare CPA handover. A qualified CPA owns the review, professional judgment and sign-off.
+Use Codex CLI or Claude Code with existing Skadi SOC 2 audits. Version 0.3.0 starts one local stdio plugin, connects to Skadi over HTTPS and shares one browser authorization between both harnesses on this Mac. You can upload several explicitly selected files by path, follow processing, review drafts and prepare CPA handover. A qualified CPA owns the review, professional judgment and sign-off.
 
 **Preview** — Use synthetic data and the endpoint provided for your approved preview. The public default `https://mcp.skadi.ai/mcp` depends on service availability.
 
@@ -39,9 +39,9 @@ claude plugin validate ./skadi-preview
 
 Keep the generated folder in a trusted location, outside projects. Claude Code can run directly from this folder. Use only one Skadi marketplace per profile. See the [endpoint contract](docs/endpoint.md).
 
-### Upgrade from 0.2.0 or 0.1.1
+### Upgrade to 0.3.0
 
-Stop active transfers and close all old sessions. From 0.2.0, keep `~/.skadi-mcp` and the existing Keychain connection. Check the audit before resuming interrupted work. If 0.2.0 lost a session creation reply, it may have no record of the original selection. Verify the intended file again before continuing.
+Stop active transfers and close all old sessions. From 0.2.1 or 0.2.0, keep `~/.skadi-mcp` and the existing Keychain connection. Continue existing single uploads with the same endpoint and arguments to preserve their operation IDs. Switching to the batch tool starts a separate action. Check the audit before resuming interrupted work. If 0.2.0 lost a session creation reply, it may have no record of the original selection. Verify the intended file again before continuing.
 
 From 0.1.1, in Skadi **Connected apps**, disconnect obsolete harness grants. Remove any separately configured direct server using that harness's settings. The new plugin cannot reuse old harness credentials.
 
@@ -52,7 +52,7 @@ codex plugin add skadi@skadi-mcp
 claude plugin update skadi@skadi-mcp
 ```
 
-Restart the CLI and verify version 0.2.1. List the selected audits and reconnect if needed. Keep the marketplace and cache private and trusted. Anyone able to change the executable plugin can act with your access.
+Restart the CLI and verify version 0.3.0. List the selected audits and reconnect if needed. Keep the marketplace and cache private and trusted. Anyone able to change the executable plugin can act with your access.
 
 ## Connect and disconnect
 
@@ -62,7 +62,7 @@ Restart the CLI and verify version 0.2.1. List the selected audits and reconnect
 
 Ask the plugin to call `skadi_disconnect` to sign out of both CLIs for this endpoint. You can also revoke access in Skadi **Connected apps**. Reconnect after expiry, revocation or a policy change. To switch accounts or permissions, disconnect first and restart other open sessions. Clearing credentials locally does not confirm remote revocation. After an authorization or policy error, interrupted refresh or uncertain sign-out, verify disconnection in **Connected apps**. If another session reconnects, start a new harness session and verify the audit. Never paste browser addresses from sign-in, codes, cookies or tokens into a prompt.
 
-## Upload one selected file
+## Upload selected files
 
 Create a dedicated private directory in your home folder and place only evidence approved for transfer there.
 
@@ -70,13 +70,40 @@ Create a dedicated private directory in your home folder and place only evidence
 mkdir -m 700 "$HOME/Skadi Evidence"
 ```
 
-Choose **Upload evidence** in browser consent and **Read evidence** to follow intake. Give the harness the absolute path to one file directly inside that directory, for example “Use Skadi to upload /Users/example/Skadi Evidence/Review.png to the audit we selected. Follow it until ready.” The harness sees the path and receipt. The plugin reads the file locally and sends the filename and bytes directly to Skadi. Remote read tools can return audit data, including excerpts when requested.
+Choose **Upload evidence** in browser consent and **Read evidence** to follow intake. Give the harness explicit absolute paths to files directly inside that directory.
+
+> Use Skadi to upload "/Users/example/Skadi Evidence/Review.png" and "/Users/example/Skadi Evidence/Access.csv" to the audit we selected in one batch. Show each receipt and follow intake.
+
+Use `upload_local_evidence` with `file_path` for one file. For a batch, call `upload_local_evidence_batch` once with 1–4 paths for one audit. The optional key identifies this whole action.
+
+```json
+{
+  "engagement_id": "selected-audit-id",
+  "file_paths": [
+    "/Users/example/Skadi Evidence/Review.png",
+    "/Users/example/Skadi Evidence/Access.csv"
+  ],
+  "idempotency_key": "review-uploads-01"
+}
+```
+
+The harness sees paths and receipts. Only the plugin reads the files for transfer. It sends each filename and its bytes directly to Skadi in a separate request, in order. It skips repeated selections and never scans folders. Remote read tools can return audit data, including excerpts when requested.
+
+### Files and limits
 
 - Use regular, single-link files you own on a local Mac volume with ownership enabled. Avoid ACLs, group or world writes, symlinks, hidden files, secrets and configuration. Use simple ASCII names starting with a letter or digit. Supported extensions include PNG, JPG, JPEG, WebP, GIF, PDF, DOCX, PPTX, XLSX, CSV, TSV, TXT, MD and ZIP. The service may further restrict intake.
-- Select one file up to 32 MiB minus 1 KiB. Review ZIP members yourself before transfer. A ZIP is transferred as one file and can yield multiple receipts, subject to the service's 16-file and 32 MiB expanded limits. Check partial results before doing anything else.
+- Each nonempty file must fit a 32 MiB multipart request. Subtract 241 bytes plus the ASCII filename length from 33,554,432 bytes. An oversized file is refused before reading with the exact maximum. A batch can exceed 32 MiB in total. Four maximum-size requests fit the 128 MiB per-minute process allowance if unused. Other traffic, the 12 uploads per minute per source limit and deployment settings can reduce available capacity.
+- Allow free local disk space for the largest selected file plus small records. The plugin verifies and streams one anonymous temporary copy at a time in 64 KiB chunks. It never splits a file. Review ZIP members before transfer. One ZIP may yield up to 16 items, with at most 32 MiB expanded, subject to service restrictions.
 - For another directory, create a dedicated folder under your home with mode 0700. In the owner-only directory `~/.skadi-mcp` created on first use, manually create `roots.json` with mode 0600, containing an array such as `["/Users/example/Team Evidence"]`. Use absolute paths with simple, visible directory names. The default stays enabled. Keep broad folders, workspaces and private settings outside the selection. Every eligible direct child may be uploaded without another file prompt.
-- Keep the same audit, path and optional retry key for the same action. Without a key the audit and path identify the action. The plugin reserves the selection before requesting an upload session, even if the request is refused. Retry unchanged after a temporary failure. For a changed file, audit or grant, inspect the original audit and use a fresh explicit key only for a new action. Follow the operation with `get_evidence_upload` and each item with `get_evidence`. If the outcome is unknown, verify the audit before any new upload.
 - Use the browser Evidence tab if the local path is unsuitable. Never give a tool credentials, file contents or an alternate upload destination.
+
+### Results and retries
+
+Batch `results` follow the original order with zero-based indexes. A duplicate points to the first index. Each attempted upload has at most one operation ID, with separate items for ZIP members. Check `totals`, each status and any message. Capture and intake are separate. Use `get_evidence_upload` for an operation and `get_evidence` for current intake.
+
+- **Partial or failed** — Check refused items in Skadi. Independent files can succeed. Entries missing or invalid at the initial selection stay excluded on retry. Never restart a partial ZIP automatically.
+- **Paused or interrupted** — Check existing operations and the audit. For capacity, wait at least a minute. For authorization errors, verify access in Connected apps. Resume temporary failures with the **same tool, audit, ordered paths and key**, including completed inputs. Keep the key omitted if originally omitted. Completed operations are looked up without rereading bytes. A waiting operation can receive its original file on retry. Inspect unknown outcomes before proceeding.
+- **Retry conflict** — Without a key the audit and original path or ordered list identify the action. Changing the list or order can start a new action. A key locks the selection even after a refusal. After any file, access or audit change, check the original audit first. Use a fresh explicit key only for newly confirmed uploads, excluding prior successes.
 
 The plugin trusts the current Mac account and its administrators. Keep shell tools and other same-user software trusted. Directory checks cannot protect against a compromised account, or detect secrets inside a document or ZIP.
 

@@ -4,7 +4,11 @@ import http.client
 import json
 import os
 import re
+import socket
 import ssl
+import threading
+import time
+from contextlib import contextmanager
 from urllib.parse import urlencode, urlsplit
 
 
@@ -14,6 +18,7 @@ class Refused(Exception):
     def __init__(self, code, message):
         self.code = code
         self.message = message
+        self.partial = {}
         super().__init__(message)
 
 
@@ -43,9 +48,37 @@ SCOPES = (
 )
 AUTH = "Call skadi_connect to sign in and review audit access and the current policy in your browser."
 NETWORK = "Check the Skadi service and TLS trust. Check existing operations before retrying a write."
+CAPACITY = "Wait a minute and check the existing operation before retrying."
+TIME_LIMIT = "Check the existing operation, then retry with exactly the same arguments."
+
+
+def interrupt(sock):
+    # Socket timeouts apply to individual writes/reads only. Also bound the
+    # entire transfer if the peer is making slow progress.
+    try:
+        sock.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass
 
 
 class Service:
+    deadline = None
+
+    @contextmanager
+    def batch_budget(self):
+        self.deadline = time.monotonic() + 45
+        try:
+            yield
+        finally:
+            self.deadline = None
+
+    def remaining(self, timeout):
+        if self.deadline is None:
+            return timeout
+        left = self.deadline - time.monotonic()
+        require(left > 0, "time_limit", TIME_LIMIT)
+        return min(left, timeout)
+
     def __init__(self, resource):
         self.resource = resource
         self.issuer = origin(resource)
@@ -74,19 +107,33 @@ class Service:
             body = urlencode(form).encode()
             headers["Content-Type"] = "application/x-www-form-urlencoded"
         if upload:
-            headers["Content-Type"], body = upload
-        conn = http.client.HTTPSConnection(self.host, timeout=85 if upload else 20, context=self.tls)
+            headers["Content-Type"], length, body = upload
+            headers["Content-Length"] = str(length)
+        timeout = self.remaining(85 if upload else 20)
+        conn = http.client.HTTPSConnection(self.host, timeout=timeout, context=self.tls)
+        timer = None
         try:
-            conn.request("POST" if body is not None else "GET", path, body, headers)
+            if upload or self.deadline is not None:
+                conn.connect()
+                timer = threading.Timer(self.remaining(timeout), interrupt, (conn.sock,))
+                timer.daemon = True
+                timer.start()
+            try:
+                conn.request("POST" if body is not None else "GET", path, body, headers)
+            except BrokenPipeError:
+                # A proxy can reject a large body before consuming it.
+                if not upload:
+                    raise
             response = conn.getresponse()
             if response.status == 401:
                 raise Refused("authentication_required", AUTH)
             if response.status == 429:
-                raise Refused(
-                    "capacity", "Wait a minute and check the existing operation before retrying."
-                )
+                raise Refused("capacity", CAPACITY)
             if response.status == 413:
-                raise Refused("too_large", "Select a smaller file or ZIP.")
+                raise Refused(
+                    "too_large",
+                    "Skadi refused this size. Inspect Evidence and ZIP expansion limits before selecting a smaller file.",
+                )
             if response.status == 200 and path == "/revoke":
                 return {}
             require(response.headers.get_content_type() == "application/json")
@@ -107,6 +154,8 @@ class Service:
         except (OSError, http.client.HTTPException, ValueError):
             raise Refused("network_error", NETWORK) from None
         finally:
+            if timer is not None:
+                timer.cancel()
             conn.close()
 
     def discover(self):

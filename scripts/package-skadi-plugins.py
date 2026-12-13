@@ -30,7 +30,7 @@ def main() -> None:
     source = SOURCE
     shutil.copyfile(source.parents[1] / "README.md", root / "README.md")
     (plugin / "client").mkdir(parents=True)
-    for name in ("main.py", "transport.py", "storage.py", "oauth.py", "evidence.py", "catalog.json"):
+    for name in ("main.py", "transport.py", "storage.py", "oauth.py", "evidence.py", "batch.py", "catalog.json"):
         shutil.copyfile(source / "client" / name, plugin / "client" / name)
     (plugin / "client/endpoint.txt").write_text(args.url + "\n", encoding="ascii")
     skill = Path("skills/skadi/SKILL.md")
@@ -38,7 +38,7 @@ def main() -> None:
     shutil.copyfile(source / skill, plugin / skill)
     manifest = {
         "name": "skadi",
-        "version": "0.2.1",
+        "version": "0.3.0",
         "description": "Work in existing Skadi audits with evidence, AI Review, and CPA follow-ups.",
     }
 

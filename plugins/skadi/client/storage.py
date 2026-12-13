@@ -10,6 +10,7 @@ import pwd
 import secrets
 import stat
 import sys
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -182,21 +183,56 @@ class Records:
     def put(self, name, value):
         temp = secrets.token_hex(20)
         fd = os.open(temp, os.O_WRONLY | os.O_EXCL | os.O_CREAT, 0o600, dir_fd=self.fd)
-        with os.fdopen(fd, "w") as file:
-            json.dump(value, file)
-            file.flush()
-            os.fsync(fd)
-        os.replace(temp, name, src_dir_fd=self.fd, dst_dir_fd=self.fd)
+        try:
+            with os.fdopen(fd, "w") as file:
+                json.dump(value, file)
+                file.flush()
+                os.fsync(fd)
+            os.replace(temp, name, src_dir_fd=self.fd, dst_dir_fd=self.fd)
+        except Exception:
+            os.unlink(temp, dir_fd=self.fd)
+            raise
         os.fsync(self.fd)
+
+    @contextmanager
+    def snapshot(self):
+        # Never write evidence through a named file, even briefly. Use the
+        # locked private directory descriptor, independent of TMPDIR.
+        temp = secrets.token_hex(20)
+        fd = os.open(temp, os.O_RDWR | os.O_EXCL | os.O_CREAT, 0o600, dir_fd=self.fd)
+        with os.fdopen(fd, "w+b") as file:
+            os.unlink(temp, dir_fd=self.fd)
+            info = os.fstat(fd)
+            require(
+                info.st_nlink == 0 and not info.st_mode & 0o077 and mac_private(fd),
+                "unsafe_state",
+                PRIVATE,
+            )
+            yield file
 
 
 @contextmanager
 def locked():
     try:
         with private_directory(HOME / ".skadi-mcp", create=True) as fd:
-            fcntl.flock(fd, fcntl.LOCK_EX)
+            deadline = time.monotonic() + 3
+            while True:
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    require(
+                        time.monotonic() < deadline,
+                        "busy",
+                        "Another Skadi call is active. Retry unchanged shortly.",
+                    )
+                    time.sleep(0.05)
             yield Records(fd)
-    except (OSError, ValueError):
+    except (OSError, ValueError) as error:
+        if isinstance(error, OSError) and error.errno in (errno.ENOSPC, errno.EDQUOT):
+            raise Refused(
+                "storage_full", "Free local disk space and retry with the same arguments."
+            ) from None
         raise Refused(
             "storage_unavailable", "Check ~/.skadi-mcp and roots.json permissions. " + PRIVATE
         ) from None

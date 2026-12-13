@@ -2,12 +2,14 @@
 
 import json
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.append(str(HERE))
 
-from evidence import upload  # noqa: E402
+from batch import MAX_FILES, upload_batch  # noqa: E402
+from evidence import AUTH_ERRORS, upload  # noqa: E402
 from oauth import Connection  # noqa: E402
 from storage import locked  # noqa: E402
 from transport import Refused, Service, require  # noqa: E402
@@ -31,6 +33,23 @@ def local(name, description, properties=None, required=()):
     }
 
 
+UPLOAD_FIELDS = {
+    "engagement_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9_.:@ -]+$",
+    },
+    "idempotency_key": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9_.:-]+$",
+    },
+}
+FILE_PATH = {"type": "string", "minLength": 1, "maxLength": 4096}
+BATCH = "upload_local_evidence_batch"
+
 TOOLS = REMOTE + [
     local(
         "skadi_connect",
@@ -43,22 +62,17 @@ TOOLS = REMOTE + [
     local(
         "upload_local_evidence",
         "Upload one expressly selected file from the private Skadi Evidence directory on this Mac. Pass its path only. Keep the same arguments for a retry.",
-        {
-            "engagement_id": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 128,
-                "pattern": "^[A-Za-z0-9_.:@ -]+$",
-            },
-            "file_path": {"type": "string", "minLength": 1, "maxLength": 4096},
-            "idempotency_key": {
-                "type": "string",
-                "minLength": 8,
-                "maxLength": 128,
-                "pattern": "^[A-Za-z0-9_.:-]+$",
-            },
-        },
+        {**UPLOAD_FIELDS, "file_path": FILE_PATH},
         ("engagement_id", "file_path"),
+    ),
+    local(
+        BATCH,
+        f"Upload 1–{MAX_FILES} expressly selected local evidence files to one audit. Pass absolute paths in private Skadi Evidence directories, never folders or bytes. Duplicates are skipped. Retry with identical arguments and order.",
+        {
+            **UPLOAD_FIELDS,
+            "file_paths": {"type": "array", "items": FILE_PATH, "minItems": 1, "maxItems": MAX_FILES},
+        },
+        ("engagement_id", "file_paths"),
     ),
 ]
 
@@ -85,7 +99,7 @@ class Server:
             isinstance(args, dict)
             and (
                 (name in NAMES and args.keys() <= NAMES[name])
-                or name == "upload_local_evidence"
+                or name in ("upload_local_evidence", BATCH)
                 or (name in ("skadi_connect", "skadi_disconnect") and not args)
             ),
             "invalid_input",
@@ -101,22 +115,24 @@ class Server:
             try:
                 if name == "skadi_connect":
                     return result(session.connect())
-                grant = session.current()
-                if name == "upload_local_evidence":
-                    return result(upload(session.service, grant, records, args))
-                return session.service.call(grant["access"], name, args)
+                with session.service.batch_budget() if name == BATCH else nullcontext():
+                    grant = session.current()
+                    if name == BATCH:
+                        return result(upload_batch(session, grant, records, args))
+                    if name == "upload_local_evidence":
+                        return result(upload(session.service, grant, records, args))
+                    return session.service.call(grant["access"], name, args)
             except Refused as error:
-                if error.code in ("authentication_required", "policy_acceptance_required"):
+                if error.code in AUTH_ERRORS:
                     item = session.store.get()
                     if item and "access" in item and session.bound == item["client"]:
                         session.store.set(None)
                         # Invalidation is local. Never let a subsequent call
                         # adopt another harness's replacement registration.
-                        raise Refused(
-                            error.code,
+                        error.message = (
                             "Local credentials cleared. Verify disconnection in Skadi Connected apps. "
-                            "Call skadi_connect to review access and policy again.",
-                        ) from None
+                            "Call skadi_connect to review access and policy again."
+                        )
                 raise
 
     def handle(self, request):
@@ -127,7 +143,7 @@ class Server:
             version = params.get("protocolVersion")
             reply["result"] = {
                 "protocolVersion": version if version in PROTOCOLS else PROTOCOLS[0],
-                "serverInfo": {"name": "skadi", "version": "0.2.1"},
+                "serverInfo": {"name": "skadi", "version": "0.3.0"},
                 "capabilities": {"tools": {}},
                 "instructions": "Use skadi_connect for browser authorization. Verify the selected audit before writes. Browser approval is required for map confirmation and CPA handover.",
             }
@@ -139,7 +155,12 @@ class Server:
             try:
                 reply["result"] = self.call(params.get("name"), params.get("arguments", {}))
             except Refused as error:
-                reply["result"] = result({"error": {"code": error.code, "message": error.message}})
+                reply["result"] = result(
+                    {
+                        **error.partial,
+                        "error": {"code": error.code, "message": error.message},
+                    }
+                )
             except Exception:
                 reply["result"] = result(
                     {

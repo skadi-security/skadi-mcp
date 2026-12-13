@@ -1,25 +1,26 @@
 """Single-file transfer. No file path or local retry identifier goes upstream."""
 
+import errno
 import hashlib
 import os
 import re
 import secrets
 import stat
 import time
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 import storage
 from storage import digest, private_directory
-from transport import Refused, require
+from transport import CAPACITY, Refused, require
 
 LIMIT = 32 * 1024 * 1024
+CHUNK = 64 * 1024
+AUTH_ERRORS = ("authentication_required", "policy_acceptance_required")
 FILE = "Choose one unchanged, regular evidence file directly inside a private Skadi Evidence directory."
 CONFLICT = "This retry belongs to a different file, audit or connection. Check the audit and use a fresh explicit key only for an intended new upload."
 UNKNOWN = "Check this operation and audit before retrying. Keep the same path and key. Do not restart a partial ZIP."
-DENIED = (
-    "Verify the audit and Upload evidence permission in Skadi. Disconnect and reconnect to change access."
-)
+DENIED = "Verify the audit and Upload evidence permission in Skadi. Disconnect and reconnect to change access."
 ID = r"[0-9a-f]{32}"
 NAME = r"[A-Za-z0-9][A-Za-z0-9 ._()-]{0,190}\.(?:png|jpg|jpeg|webp|gif|pdf|docx|pptx|xlsx|csv|tsv|txt|md|zip)"
 SENSITIVE = re.compile(
@@ -71,8 +72,9 @@ def fingerprint(info):
 
 @contextmanager
 def source(path):
-    try:
-        with private_directory(path.parent) as directory:
+    with ExitStack() as stack:
+        try:
+            directory = stack.enter_context(private_directory(path.parent))
             root = os.fstat(directory)
             info = os.stat(path.name, dir_fd=directory, follow_symlinks=False)
             require(
@@ -85,17 +87,23 @@ def source(path):
                 "file_refused",
                 FILE,
             )
+            _, head, tail = framing(path.name)
+            maximum = LIMIT - len(head) - len(tail)
             require(
-                0 < info.st_size <= LIMIT - 1024,
+                0 < info.st_size <= maximum,
                 "file_size",
-                "Select a nonempty file below 32 MiB minus 1 KiB.",
+                f"Select a nonempty file up to {maximum} bytes for this filename (32 MiB including multipart framing).",
             )
-            yield directory, info
-    except OSError:
-        raise Refused("file_refused", FILE) from None
+        except FileNotFoundError:
+            raise Refused(
+                "file_missing", "Check that the selected file exists in the approved directory."
+            ) from None
+        except OSError:
+            raise Refused("file_refused", FILE) from None
+        yield directory, info
 
 
-def read_checked(path, directory, expected):
+def read_checked(path, directory, expected, snapshot):
     # Pin the directory before authority lookup, compare the opened descriptor
     # with that original selection, and re-resolve both after the bounded read.
     with source(path) as (current, latest):
@@ -116,32 +124,67 @@ def read_checked(path, directory, expected):
             "file_refused",
             FILE,
         )
-        data = handle.read(expected.st_size + 1)
+        hasher = hashlib.sha256()
+        remaining = expected.st_size
+        while remaining:
+            chunk = handle.read(min(CHUNK, remaining))
+            require(chunk, "file_changed", FILE)
+            remaining -= len(chunk)
+            hasher.update(chunk)
+            try:
+                snapshot.write(chunk)
+            except OSError:
+                raise Refused("snapshot_failed", SPACE) from None
+        require(not handle.read(1), "file_changed", FILE)
         with source(path) as (current, latest):
             require(
                 os.path.samestat(os.fstat(directory), os.fstat(current))
-                and fingerprint(expected) == fingerprint(latest) == fingerprint(os.fstat(fd))
-                and len(data) == expected.st_size,
+                and fingerprint(expected) == fingerprint(latest) == fingerprint(os.fstat(fd)),
                 "file_changed",
                 FILE,
             )
-        return data
+        return hasher.hexdigest()
 
 
-def multipart(name, data):
+SPACE = "Check local free space and private storage. Retry the same arguments."
+
+
+def framing(name):
     boundary = secrets.token_hex(32)
     head = (
         f'--{boundary}\r\nContent-Disposition: form-data; name="files"; filename="{name}"\r\n'
         "Content-Type: application/octet-stream\r\n\r\n"
     ).encode("ascii")
-    body = head + data + f"\r\n--{boundary}--\r\n".encode()
-    require(len(body) <= LIMIT, "file_size", "Select a smaller file.")
-    return "multipart/form-data; boundary=" + boundary, body
+    tail = f"\r\n--{boundary}--\r\n".encode("ascii")
+    return "multipart/form-data; boundary=" + boundary, head, tail
+
+
+def multipart(name, snapshot, size):
+    mime, head, tail = framing(name)
+    length = len(head) + size + len(tail)
+    require(length <= LIMIT)
+
+    def chunks():
+        yield head
+        remaining = size
+        while remaining:
+            chunk = snapshot.read(min(CHUNK, remaining))
+            require(chunk, "snapshot_failed", SPACE)
+            remaining -= len(chunk)
+            yield chunk
+        yield tail
+
+    return mime, length, chunks()
 
 
 def operation(value, audit, expected=None):
     require(isinstance(value, dict))
     if value.get("error"):
+        code = value["error"].get("code")
+        if code == "capacity":
+            raise Refused("capacity", CAPACITY)
+        if code == "not_found" and expected is not None:
+            raise Refused("receipt_missing", UNKNOWN)
         raise Refused("upload_denied", DENIED + " " + UNKNOWN)
     op = value.get("operation_id", "")
     require(
@@ -189,16 +232,13 @@ def receipt(value, audit, op):
     return result
 
 
-def upload(service, grant, records, args):
+def arguments(args, field):
     audit = args.get("engagement_id")
-    path = args.get("file_path")
     key = args.get("idempotency_key", "")
     require(
-        set(args) <= {"engagement_id", "file_path", "idempotency_key"}
+        set(args) <= {"engagement_id", field, "idempotency_key"}
         and isinstance(audit, str)
         and re.fullmatch(r"[A-Za-z0-9_.:@ -]{1,128}", audit)
-        and isinstance(path, str)
-        and 1 <= len(path) <= 4096
         and (
             "idempotency_key" not in args
             or isinstance(key, str)
@@ -207,92 +247,151 @@ def upload(service, grant, records, args):
         "invalid_arguments",
         "Provide the audit ID, absolute path and optional stable retry key.",
     )
+    return audit, key
+
+
+def installation(records):
+    salt = records.get("installation")
+    if salt is None:
+        salt = secrets.token_hex(32)
+        records.put("installation", salt)
+    return salt
+
+
+def upload(service, grant, records, args):
+    audit, key = arguments(args, "file_path")
+    path = args.get("file_path")
+    require(isinstance(path, str) and 1 <= len(path) <= 4096, "invalid_arguments", FILE)
     path = selection(records, path)
-    token = grant["access"]
     slot = digest(service.resource, key or [audit, str(path)])
     binding = digest(grant["client"], audit, str(path))
     saved = records.get(slot)
-    if saved is not None:
-        require(saved["binding"] == binding, "retry_conflict", CONFLICT)
+    if saved is None:
+        with source(path) as (_, info):
+            selected = digest(fingerprint(info))
+        saved = {
+            "binding": binding,
+            "selected": selected,
+            "creation_key": digest(installation(records), slot, binding, selected),
+        }
+        records.put(slot, saved)
+    require(saved["binding"] == binding, "retry_conflict", CONFLICT)
+    return transfer(service, grant, records, audit, path, saved, lambda: records.put(slot, saved))
+
+
+def create(service, token, audit, key, siblings):
+    response = service.call(
+        token,
+        "create_evidence_upload",
+        {"engagement_id": audit, "idempotency_key": key},
+    )
+    session = response.get("structuredContent", {})
+    op = operation(session, audit)
+    require(not any(row.get("operation") == op for row in siblings), "operation_mismatch", UNKNOWN)
+    require(
+        not response.get("isError") and session.get("upload_url") == service.resource + "/uploads/" + op,
+        "endpoint_mismatch",
+        "Skadi returned an unexpected upload endpoint.",
+    )
+    require(
+        session.get("status")
+        in ("waiting_for_upload", "running", "complete", "expired", "failed", "outcome_unknown")
+        and type(session.get("expires_at")) in (int, float)
+    )
+    return op
+
+
+def check_lifetime(session, grant):
+    require(session["expires_at"] > time.time() + 5, "expired", UNKNOWN)
+    require(
+        grant.get("expires", float("inf")) > time.time() + 5,
+        "token_expiring",
+        "Retry unchanged to refresh access.",
+    )
+
+
+def transfer(service, grant, records, audit, path, saved, commit, siblings=()):
+    """Use only the reserved selection. Never turn a missing receipt into a fresh create."""
+    token = grant["access"]
 
     def check(op):
         result = service.call(token, "get_evidence_upload", {"engagement_id": audit, "operation_id": op})
         value = result.get("structuredContent", {})
         operation(value, audit, op)
+        require(not result.get("isError"))
         return value
 
-    with source(path) as (directory, info):
-        selected = digest(fingerprint(info))
-        if saved is None:
-            # A lost create reply can be retried without consuming another
-            # session. Namespace remote keys separately from direct tool calls.
-            salt = records.get("installation")
-            if salt is None:
-                salt = secrets.token_hex(32)
-                records.put("installation", salt)
-            saved = {
-                "binding": binding,
-                "selected": selected,
-                "creation_key": digest(salt, slot, binding, selected),
-            }
-            # A crash, refusal or malformed reply must not release the original
-            # selection. Commit before the first network request, under lock.
-            records.put(slot, saved)
-        require(saved["selected"] == selected, "retry_conflict", CONFLICT)
-        # Confirmed 0.2.0 records already have an operation and no creation key.
-        if "operation" not in saved:
-            response = service.call(
-                token,
-                "create_evidence_upload",
-                {"engagement_id": audit, "idempotency_key": saved["creation_key"]},
-            )
-            session = response.get("structuredContent", {})
-            op = operation(session, audit)
-            require(
-                not response.get("isError")
-                and session.get("upload_url") == service.resource + "/uploads/" + op,
-                "endpoint_mismatch",
-                "Skadi returned an unexpected upload endpoint.",
-            )
-            require(
-                session.get("status")
-                in ("waiting_for_upload", "running", "complete", "expired", "failed", "outcome_unknown")
-                and type(session.get("expires_at")) in (int, float)
-            )
-            saved["operation"] = op
-            records.put(slot, saved)
+    # After an interrupted batch POST, resolve uncertainty before considering
+    # the local file. A completed operation belongs to the original selection.
+    # If still waiting, check again under the pinned directory before reading.
+    if siblings and "content" in saved:
         op = saved["operation"]
-        # Fresh, grant-scoped permission check even on reuse. No file open until
-        # the server confirms this operation is still waiting in this audit.
         session = check(op)
         if session["status"] != "waiting_for_upload":
             return receipt(session, audit, op)
-        require(session["expires_at"] > time.time() + 5, "expired", UNKNOWN)
-        data = read_checked(path, directory, info)
-        content = hashlib.sha256(data).hexdigest()
+
+    with ExitStack() as stack:
+        try:
+            directory, info = stack.enter_context(source(path))
+        except Refused as error:
+            if siblings or error.code != "file_missing" or "operation" not in saved:
+                raise
+            op = saved["operation"]
+            session = check(op)
+            if session["status"] == "waiting_for_upload":
+                raise
+            return receipt(session, audit, op)
+
+        require(saved["selected"] == digest(fingerprint(info)), "retry_conflict", CONFLICT)
+        if "operation" not in saved:
+            saved["operation"] = create(service, token, audit, saved["creation_key"], siblings)
+            commit()
+        op = saved["operation"]
+        session = check(op)
+        if session["status"] != "waiting_for_upload":
+            return receipt(session, audit, op)
+        check_lifetime(session, grant)
+        try:
+            snapshot = stack.enter_context(records.snapshot())
+            try:
+                content = read_checked(path, directory, info, snapshot)
+            except OSError as error:
+                if error.errno == errno.ENOSPC:
+                    raise Refused("snapshot_failed", SPACE) from None
+                raise Refused("file_refused", FILE) from None
+            snapshot.flush()
+            os.fsync(snapshot.fileno())
+            require(snapshot.tell() == info.st_size, "snapshot_failed", SPACE)
+            snapshot.seek(0)
+        except OSError:
+            raise Refused("snapshot_failed", SPACE) from None
         require(saved.get("content", content) == content, "retry_conflict", CONFLICT)
         saved["content"] = content
-        records.put(slot, saved)
-
-    try:
-        value = service.request("/mcp/uploads/" + op, token=token, upload=multipart(path.name, data))
-        return receipt(value, audit, op)
-    except Exception as failure:
-        # A dropped reply may already have committed. Never generate a fresh
-        # operation or resend bytes automatically.
+        commit()
+        check_lifetime(session, grant)
         try:
-            reconciled = receipt(check(op), audit, op)
-            if reconciled["status"] == "waiting_for_upload" and isinstance(failure, Refused):
-                reconciled["message"] = failure.message + " " + UNKNOWN
-            return reconciled
-        except Refused as error:
-            if error.code in ("authentication_required", "policy_acceptance_required"):
+            value = service.request(
+                "/mcp/uploads/" + op, token=token, upload=multipart(path.name, snapshot, info.st_size)
+            )
+            return receipt(value, audit, op)
+        except Refused as failure:
+            if failure.code in AUTH_ERRORS:
                 raise
+            reason = failure
         except Exception:
-            pass
-        return {
-            "engagement_id": audit,
-            "operation_id": op,
-            "status": "outcome_unknown",
-            "message": UNKNOWN,
-        }
+            reason = Refused("network_error", UNKNOWN)
+
+    # Reconcile once after a dropped reply. Never resend during this call.
+    try:
+        reconciled = receipt(check(op), audit, op)
+    except Refused as error:
+        if error.code in AUTH_ERRORS or error.code in ("upload_denied", "capacity"):
+            raise
+        reconciled = None
+    except Exception:
+        reconciled = None
+    if reconciled is None:
+        reconciled = {"engagement_id": audit, "operation_id": op, "status": "outcome_unknown"}
+    if reconciled["status"] != "complete":
+        reconciled.update(code=reason.code, message=reason.message + " " + UNKNOWN)
+    return reconciled

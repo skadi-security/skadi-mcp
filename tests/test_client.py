@@ -68,7 +68,10 @@ class FakeService:
 
     def request(self, path, token, upload):
         assert token == TOKEN
-        self.posts.append((path, upload))
+        mime, length, chunks = upload
+        body = b"".join(chunks)
+        assert len(body) == length
+        self.posts.append((path, (mime, body)))
         self.session.update(
             status="complete",
             items=[
@@ -439,8 +442,8 @@ class Packaging(unittest.TestCase):
                 )
                 self.assertEqual(proc.stderr, "")
                 init, listing = [json.loads(line)["result"] for line in proc.stdout.splitlines()]
-                self.assertEqual(init["serverInfo"]["version"], "0.2.1")
-                self.assertEqual(len(listing["tools"]), 26)
+                self.assertEqual(init["serverInfo"]["version"], "0.3.0")
+                self.assertEqual(len(listing["tools"]), 27)
                 self.assertEqual((directory / "client/endpoint.txt").read_text().strip(), URL)
 
     def test_endpoint_canonicalization(self):
