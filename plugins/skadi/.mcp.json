@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "skadi": {
+      "type": "http",
+      "url": "https://mcp.skadi.ai/mcp"
+    }
+  }
+}

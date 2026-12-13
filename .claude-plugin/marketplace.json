@@ -1,0 +1,13 @@
+{
+  "name": "skadi-mcp",
+  "description": "Skadi for existing SOC 2 audits.",
+  "owner": {
+    "name": "Skadi"
+  },
+  "plugins": [
+    {
+      "name": "skadi",
+      "source": "./plugins/skadi"
+    }
+  ]
+}

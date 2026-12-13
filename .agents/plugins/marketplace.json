@@ -1,0 +1,17 @@
+{
+  "name": "skadi-mcp",
+  "plugins": [
+    {
+      "name": "skadi",
+      "source": {
+        "source": "local",
+        "path": "./plugins/skadi"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
