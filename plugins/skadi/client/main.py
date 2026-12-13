@@ -110,7 +110,13 @@ class Server:
                     item = session.store.get()
                     if item and "access" in item and session.bound == item["client"]:
                         session.store.set(None)
-                        session.bound = None
+                        # Invalidation is local. Never let a subsequent call
+                        # adopt another harness's replacement registration.
+                        raise Refused(
+                            error.code,
+                            "Local credentials cleared. Verify disconnection in Skadi Connected apps. "
+                            "Call skadi_connect to review access and policy again.",
+                        ) from None
                 raise
 
     def handle(self, request):
@@ -121,7 +127,7 @@ class Server:
             version = params.get("protocolVersion")
             reply["result"] = {
                 "protocolVersion": version if version in PROTOCOLS else PROTOCOLS[0],
-                "serverInfo": {"name": "skadi", "version": "0.2.0"},
+                "serverInfo": {"name": "skadi", "version": "0.2.1"},
                 "capabilities": {"tools": {}},
                 "instructions": "Use skadi_connect for browser authorization. Verify the selected audit before writes. Browser approval is required for map confirmation and CPA handover.",
             }

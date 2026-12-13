@@ -1,6 +1,6 @@
 # Skadi MCP
 
-Use Codex CLI or Claude Code with existing Skadi SOC 2 audits. Version 0.2.0 starts one local stdio plugin, connects to Skadi over HTTPS and shares one browser authorization between both harnesses on this Mac. You can upload a selected file by path, follow processing, review drafts and prepare CPA handover. A qualified CPA owns the review, professional judgment and sign-off.
+Use Codex CLI or Claude Code with existing Skadi SOC 2 audits. Version 0.2.1 starts one local stdio plugin, connects to Skadi over HTTPS and shares one browser authorization between both harnesses on this Mac. You can upload a selected file by path, follow processing, review drafts and prepare CPA handover. A qualified CPA owns the review, professional judgment and sign-off.
 
 **Preview** — Use synthetic data and the endpoint provided for your approved preview. The public default `https://mcp.skadi.ai/mcp` depends on service availability.
 
@@ -39,9 +39,11 @@ claude plugin validate ./skadi-preview
 
 Keep the generated folder in a trusted location, outside projects. Claude Code can run directly from this folder. Use only one Skadi marketplace per profile. See the [endpoint contract](docs/endpoint.md).
 
-### Upgrade from 0.1.1
+### Upgrade from 0.2.0 or 0.1.1
 
-Stop active transfers and close old sessions. In Skadi **Connected apps**, disconnect obsolete harness grants. Remove any separately configured direct server using that harness's settings. The new plugin cannot reuse old harness credentials.
+Stop active transfers and close all old sessions. From 0.2.0, keep `~/.skadi-mcp` and the existing Keychain connection. Check the audit before resuming interrupted work. If 0.2.0 lost a session creation reply, it may have no record of the original selection. Verify the intended file again before continuing.
+
+From 0.1.1, in Skadi **Connected apps**, disconnect obsolete harness grants. Remove any separately configured direct server using that harness's settings. The new plugin cannot reuse old harness credentials.
 
 For the public GitHub marketplace, refresh with `codex plugin marketplace upgrade skadi-mcp` or `claude plugin marketplace update skadi-mcp`. For a generated marketplace, rebuild from the reviewed version with the same approved URL into a new folder, keep a backup and replace the old marketplace at its registered path. Run `claude plugin marketplace update skadi-mcp` for Claude Code. Then apply the new version in each CLI you use.
 
@@ -50,7 +52,7 @@ codex plugin add skadi@skadi-mcp
 claude plugin update skadi@skadi-mcp
 ```
 
-Restart the CLI and verify version 0.2.0. Reconnect once using the steps below. Keep the marketplace and cache private and trusted. Anyone able to change the executable plugin can act with your access.
+Restart the CLI and verify version 0.2.1. List the selected audits and reconnect if needed. Keep the marketplace and cache private and trusted. Anyone able to change the executable plugin can act with your access.
 
 ## Connect and disconnect
 
@@ -58,7 +60,7 @@ Restart the CLI and verify version 0.2.0. Reconnect once using the steps below. 
 2. Verify the Skadi site, **Skadi Local** self-registered client, loopback callback, account and organization. Choose the audits and minimum permissions. Include audit listing to verify the selection. Read the Model and Data Handling Policy and verify your organization's authorization, harness, workspace, model provider, training, retention and logging settings. Check the policy acknowledgment and choose **Allow** only if appropriate.
 3. Return to the CLI and run `list_engagements`. Confirm the intended audit before writing. Map confirmation and CPA handover still require separate browser approval.
 
-Ask the plugin to call `skadi_disconnect` to sign out of both CLIs for this endpoint. You can also revoke access in Skadi **Connected apps**. Reconnect after expiry, revocation or a policy change. To switch accounts or permissions, disconnect first and restart other open sessions. After an interrupted refresh or uncertain sign-out, verify disconnection in **Connected apps**. Never paste browser addresses from sign-in, codes, cookies or tokens into a prompt.
+Ask the plugin to call `skadi_disconnect` to sign out of both CLIs for this endpoint. You can also revoke access in Skadi **Connected apps**. Reconnect after expiry, revocation or a policy change. To switch accounts or permissions, disconnect first and restart other open sessions. Clearing credentials locally does not confirm remote revocation. After an authorization or policy error, interrupted refresh or uncertain sign-out, verify disconnection in **Connected apps**. If another session reconnects, start a new harness session and verify the audit. Never paste browser addresses from sign-in, codes, cookies or tokens into a prompt.
 
 ## Upload one selected file
 
@@ -73,7 +75,7 @@ Choose **Upload evidence** in browser consent and **Read evidence** to follow in
 - Use regular, single-link files you own on a local Mac volume with ownership enabled. Avoid ACLs, group or world writes, symlinks, hidden files, secrets and configuration. Use simple ASCII names starting with a letter or digit. Supported extensions include PNG, JPG, JPEG, WebP, GIF, PDF, DOCX, PPTX, XLSX, CSV, TSV, TXT, MD and ZIP. The service may further restrict intake.
 - Select one file up to 32 MiB minus 1 KiB. Review ZIP members yourself before transfer. A ZIP is transferred as one file and can yield multiple receipts, subject to the service's 16-file and 32 MiB expanded limits. Check partial results before doing anything else.
 - For another directory, create a dedicated folder under your home with mode 0700. In the owner-only directory `~/.skadi-mcp` created on first use, manually create `roots.json` with mode 0600, containing an array such as `["/Users/example/Team Evidence"]`. Use absolute paths with simple, visible directory names. The default stays enabled. Keep broad folders, workspaces and private settings outside the selection. Every eligible direct child may be uploaded without another file prompt.
-- Keep the same audit, path and optional retry key for the same action. Without a key the audit and path identify the action. A replaced file or changed grant requires checking the audit first and using a fresh explicit key for a new action. Follow the operation with `get_evidence_upload` and each item with `get_evidence`. If the outcome is unknown, verify the audit before any new upload.
+- Keep the same audit, path and optional retry key for the same action. Without a key the audit and path identify the action. The plugin reserves the selection before requesting an upload session, even if the request is refused. Retry unchanged after a temporary failure. For a changed file, audit or grant, inspect the original audit and use a fresh explicit key only for a new action. Follow the operation with `get_evidence_upload` and each item with `get_evidence`. If the outcome is unknown, verify the audit before any new upload.
 - Use the browser Evidence tab if the local path is unsuitable. Never give a tool credentials, file contents or an alternate upload destination.
 
 The plugin trusts the current Mac account and its administrators. Keep shell tools and other same-user software trusted. Directory checks cannot protect against a compromised account, or detect secrets inside a document or ZIP.

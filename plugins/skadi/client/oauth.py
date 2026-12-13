@@ -143,11 +143,14 @@ class Connection:
         self.service = service
         self.store = Keychain(service.resource)
         self.bound = None
+        self.pending = None
         self.cancel = threading.Event()
 
     def connect(self):
         item = self.store.get()
         if item and "pending" in item and item["expires"] > time.time():
+            if self.bound is not None:
+                self.check_pending(item)
             return {"status": "pending", "message": BROWSER}
         if item and "access" in item:
             item = self.current()
@@ -160,6 +163,8 @@ class Connection:
                 "status": "connected",
                 "message": "Call list_engagements. To change access, call skadi_disconnect first.",
             }
+        if item and "client" in item:
+            self.bind(item)
         listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         pending = {"pending": secrets.token_hex(16), "expires": time.time() + LIFETIME}
         try:
@@ -169,7 +174,11 @@ class Connection:
             verifier = secrets.token_urlsafe(48)
             self.store.set(pending)
             client, redirect = authorize(self.service, listener, state, verifier)
-            self.bound = client
+            # Only a successful callback from this process may replace a pin.
+            # Pin a first login attempt too, even if the user later denies it.
+            if self.bound is None:
+                self.bound = client
+            self.pending = pending
             self.cancel = threading.Event()
             threading.Thread(
                 target=self.listen,
@@ -237,6 +246,7 @@ class Connection:
                                 redirect_uri=redirect,
                             )
                             self.store.set(updated)
+                            self.bound = client
                         respond(sock, True)
                         return
         except Exception:
@@ -250,6 +260,13 @@ class Connection:
             except Exception:
                 pass
 
+    def check_pending(self, item):
+        require(
+            item == self.pending,
+            "grant_changed",
+            "Another session is signing in. Finish there and start a new harness session.",
+        )
+
     def bind(self, item):
         require(
             self.bound in (None, item["client"]),
@@ -260,6 +277,8 @@ class Connection:
 
     def current(self):
         item = self.store.get()
+        if item and "pending" in item and self.bound is not None and item["expires"] > time.time():
+            self.check_pending(item)
         if not item or "access" not in item:
             raise Refused("authentication_required", AUTH)
         self.bind(item)
@@ -283,26 +302,42 @@ class Connection:
 
     def disconnect(self):
         item = self.store.get()
-        if item and "refresh" in item:
-            self.bind(item)
-            try:
-                self.service.request(
-                    "/revoke",
-                    form={
-                        "token": item["refresh"],
-                        "client_id": item["client"],
-                        "resource": self.service.resource,
-                    },
-                )
-                require(not item.get("uncertain"), "revocation_uncertain", "")
-            except Exception:
-                self.store.set(None)
-                self.bound = None
-                raise Refused(
-                    "revocation_uncertain",
-                    "Signed out locally. Disconnect in Skadi Connected apps to ensure access is revoked.",
-                ) from None
+        if not item:
+            return {
+                "status": "signed_out_locally",
+                "message": "Verify disconnection in Skadi Connected apps.",
+            }
+        if "pending" in item:
+            self.check_pending(item)
+            self.cancel.set()
+            self.store.set(None)
+            return {
+                "status": "sign_in_cancelled",
+                "message": "Verify previous connections in Skadi Connected apps.",
+            }
+        self.bind(item)
+        if "refresh" not in item:
+            self.store.set(None)
+            return {
+                "status": "signed_out_locally",
+                "message": "Verify disconnection in Skadi Connected apps.",
+            }
+        try:
+            self.service.request(
+                "/revoke",
+                form={
+                    "token": item["refresh"],
+                    "client_id": item["client"],
+                    "resource": self.service.resource,
+                },
+            )
+            require(not item.get("uncertain"), "revocation_uncertain", "")
+        except Exception:
+            self.store.set(None)
+            raise Refused(
+                "revocation_uncertain",
+                "Signed out locally. Disconnect in Skadi Connected apps to ensure access is revoked.",
+            ) from None
         self.cancel.set()
         self.store.set(None)
-        self.bound = None
         return {"status": "disconnected"}

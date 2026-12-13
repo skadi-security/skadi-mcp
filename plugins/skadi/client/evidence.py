@@ -15,7 +15,7 @@ from transport import Refused, require
 
 LIMIT = 32 * 1024 * 1024
 FILE = "Choose one unchanged, regular evidence file directly inside a private Skadi Evidence directory."
-CONFLICT = "This retry belongs to a different file, audit or connection. Check the audit before starting a new upload."
+CONFLICT = "This retry belongs to a different file, audit or connection. Check the audit and use a fresh explicit key only for an intended new upload."
 UNKNOWN = "Check this operation and audit before retrying. Keep the same path and key. Do not restart a partial ZIP."
 DENIED = (
     "Verify the audit and Upload evidence permission in Skadi. Disconnect and reconnect to change access."
@@ -224,30 +224,41 @@ def upload(service, grant, records, args):
     with source(path) as (directory, info):
         selected = digest(fingerprint(info))
         if saved is None:
-            saved = {"binding": binding, "selected": selected}
-        require(saved["selected"] == selected, "retry_conflict", CONFLICT)
-        if "operation" not in saved:
             # A lost create reply can be retried without consuming another
             # session. Namespace remote keys separately from direct tool calls.
             salt = records.get("installation")
             if salt is None:
                 salt = secrets.token_hex(32)
                 records.put("installation", salt)
-            remote_key = digest(salt, slot, binding, selected)
+            saved = {
+                "binding": binding,
+                "selected": selected,
+                "creation_key": digest(salt, slot, binding, selected),
+            }
+            # A crash, refusal or malformed reply must not release the original
+            # selection. Commit before the first network request, under lock.
+            records.put(slot, saved)
+        require(saved["selected"] == selected, "retry_conflict", CONFLICT)
+        # Confirmed 0.2.0 records already have an operation and no creation key.
+        if "operation" not in saved:
             response = service.call(
                 token,
                 "create_evidence_upload",
-                {"engagement_id": audit, "idempotency_key": remote_key},
+                {"engagement_id": audit, "idempotency_key": saved["creation_key"]},
             )
             session = response.get("structuredContent", {})
             op = operation(session, audit)
             require(
-                session.get("upload_url") == service.resource + "/uploads/" + op,
+                not response.get("isError")
+                and session.get("upload_url") == service.resource + "/uploads/" + op,
                 "endpoint_mismatch",
                 "Skadi returned an unexpected upload endpoint.",
             )
-            # No bytes can have left the client before this binding is durable.
-            # Denied attempts therefore do not poison a later consent.
+            require(
+                session.get("status")
+                in ("waiting_for_upload", "running", "complete", "expired", "failed", "outcome_unknown")
+                and type(session.get("expires_at")) in (int, float)
+            )
             saved["operation"] = op
             records.put(slot, saved)
         op = saved["operation"]

@@ -2,6 +2,7 @@
 
 import concurrent.futures
 import json
+import multiprocessing
 import os
 from pathlib import Path
 import socket
@@ -26,6 +27,20 @@ URL = "https://example.org/mcp"
 OP = "a" * 32
 TOKEN = "b" * 43
 GRANT = {"access": TOKEN, "client": "example"}
+
+
+def interrupt_create(home, args, pipe):
+    storage.HOME = home
+    service = FakeService()
+
+    def create(token, name, parameters):
+        assert name == "create_evidence_upload"
+        pipe.send(parameters["idempotency_key"])
+        os._exit(42)  # Simulate termination before a reply, without cleanup.
+
+    service.call = create
+    with storage.locked() as records:
+        evidence.upload(service, GRANT, records, args)
 
 
 class FakeService:
@@ -119,23 +134,91 @@ class UploadTests(unittest.TestCase):
             self.upload(**key)
         self.assertEqual(len(self.service.posts), 1)
 
-    def test_lost_create_retry_uses_same_private_reservation(self):
-        original = self.service.call
-        keys = []
+    def interrupt(self, args):
+        context = multiprocessing.get_context("spawn")
+        receive, send = context.Pipe(duplex=False)
+        with receive, send:
+            process = context.Process(target=interrupt_create, args=(self.home, args, send))
+            process.start()
+            process.join(10)
+            self.assertEqual(process.exitcode, 42)
+            return receive.recv()
 
-        def interrupt(token, name, args):
-            if name == "create_evidence_upload":
-                keys.append(args["idempotency_key"])
-                if len(keys) == 1:
-                    raise Refused("network_error", "Try again.")
-            return original(token, name, args)
+    def test_restart_after_lost_create_reuses_key_or_refuses_changed_selection(self):
+        for index, key in enumerate(({}, {"idempotency_key": "unchanged-key"})):
+            path = self.root / f"same{index}.png"
+            path.write_bytes(b"original")
+            remote = self.interrupt({"file_path": str(path), "engagement_id": "sample", **key})
+            self.service = FakeService()
+            self.assertEqual(self.upload(path, **key)["status"], "complete")
+            self.assertEqual(self.service.calls[0][1]["idempotency_key"], remote)
+            self.assertEqual(len(self.service.posts), 1)
 
-        self.service.call = interrupt
-        with self.assertRaises(Refused):
-            self.upload(idempotency_key="chosen-key")
-        self.upload(idempotency_key="chosen-key")
-        self.assertEqual(keys[0], keys[1])
-        self.assertNotEqual(keys[0], "chosen-key")
+        for index, key in enumerate(({}, {"idempotency_key": "changed-key"})):
+            path = self.root / f"changed{index}.png"
+            path.write_bytes(b"original")
+            self.interrupt({"file_path": str(path), "engagement_id": "sample", **key})
+            self.service = FakeService()
+            with patch.object(
+                evidence,
+                "read_checked",
+                side_effect=AssertionError("Unexpected file read on mismatched restart"),
+            ) as read:
+                if key:
+                    with self.assertRaises(Refused):
+                        self.upload(path, grant={**GRANT, "client": "another"}, **key)
+                    with self.assertRaises(Refused):
+                        self.upload(path, engagement_id="different", **key)
+                path.unlink()
+                path.write_bytes(b"replaced")
+                with self.assertRaises(Refused) as error:
+                    self.upload(path, **key)
+                self.assertEqual(error.exception.code, "retry_conflict")
+                read.assert_not_called()
+                self.assertFalse(self.service.calls or self.service.posts)
+            self.assertEqual(
+                self.upload(path, idempotency_key=f"new-action-{index}")["status"], "complete"
+            )
+
+    def test_unconfirmed_response_never_releases_or_promotes_reservation(self):
+        for reply in (
+            {"error": {"code": "insufficient_scope"}},
+            {"upload_url": "https://wrong.example/"},
+        ):
+            self.service = FakeService()
+            key = {"idempotency_key": "refused-key" if "error" in reply else "invalid-key"}
+            original = self.service.session.copy()
+            self.service.session.update(reply)
+            with self.assertRaises(Refused):
+                self.upload(**key)
+            self.service.session = original
+            self.upload(**key)
+            first, retry = self.service.calls[:2]
+            self.assertEqual(first, retry)
+            self.assertEqual(first[0], "create_evidence_upload")
+            self.assertNotEqual(first[1]["idempotency_key"], key["idempotency_key"])
+
+    def test_existing_operation_without_creation_key_is_followed_directly(self):
+        slot = storage.digest(URL, ["sample", str(self.path)])
+        with storage.locked() as records:
+            records.put(
+                slot,
+                {
+                    "binding": storage.digest(GRANT["client"], "sample", str(self.path)),
+                    "selected": storage.digest(evidence.fingerprint(self.path.stat())),
+                    "operation": OP,
+                    "content": "old-digest",
+                },
+            )
+        self.service.session.update(
+            status="complete",
+            items=[{"status": "captured", "evidence_id": "c" * 32, "intake_status": "ready"}],
+        )
+        with patch.object(evidence, "read_checked") as read:
+            self.assertEqual(self.upload()["status"], "complete")
+            read.assert_not_called()
+        self.assertEqual([name for name, _ in self.service.calls], ["get_evidence_upload"])
+        self.assertFalse(self.service.posts)
 
     def test_no_read_on_revoked_permission_or_changed_target(self):
         with patch.object(evidence, "read_checked") as read:
@@ -264,24 +347,6 @@ class AuthorizationTests(unittest.TestCase):
         self.assertIsNone(callback("&error=denied"))
         self.assertIsNone(callback(" HTTP/1.1\r\nHost: evil.example\r\nX:"))
 
-    def test_session_drops_stale_policy_and_never_switches_live_grants(self):
-        server = main.Server()
-        service = Mock(resource=URL)
-        keychain = Mock()
-        keychain.get.return_value = {**GRANT, "expires": time.time() + 600}
-        with patch.object(oauth, "Keychain", return_value=keychain), patch.object(main, "locked"):
-            server.connection = oauth.Connection(service)
-            service.call.side_effect = Refused("policy_acceptance_required", "Reconnect.")
-            with self.assertRaises(Refused) as error:
-                server.call("list_engagements", {})
-            self.assertEqual(error.exception.code, "policy_acceptance_required")
-            keychain.set.assert_called_once_with(None)
-            server.connection.bound = "previous"
-            with self.assertRaises(Refused) as changed:
-                server.call("list_engagements", {})
-            self.assertEqual(changed.exception.code, "grant_changed")
-            service.call.assert_called_once()
-
     def test_dcr_never_reached_on_cross_origin_metadata(self):
         service = Service(URL)
         auth = dict(
@@ -369,10 +434,14 @@ class Packaging(unittest.TestCase):
                     capture_output=True,
                     text=True,
                     check=True,
-                    input='{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n',
+                    input='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}\n'
+                    '{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n',
                 )
                 self.assertEqual(proc.stderr, "")
-                self.assertEqual(len(json.loads(proc.stdout)["result"]["tools"]), 26)
+                init, listing = [json.loads(line)["result"] for line in proc.stdout.splitlines()]
+                self.assertEqual(init["serverInfo"]["version"], "0.2.1")
+                self.assertEqual(len(listing["tools"]), 26)
+                self.assertEqual((directory / "client/endpoint.txt").read_text().strip(), URL)
 
     def test_endpoint_canonicalization(self):
         for bad in (
