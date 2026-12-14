@@ -51,6 +51,6 @@ Use simple ASCII filenames identifying subject, environment and date or period. 
 Filename | Source system | Environment | Scope | As-of date or period | What it shows | Filters and sampling | Redactions and other changes
 ```
 
-Check `list_evidence` and `get_evidence` for successful intake, then compare available evidence with the checklist. A ready file alone does not prove coverage. Consult the audit in Skadi or a build response for reported gaps. Never assume intake metadata includes a needs assessment.
+Check `list_evidence` and `get_evidence` for successful intake. Identify checklist items you could not locate and distinguish them from gaps reported in Skadi or a build response. Intake status alone establishes neither coverage nor sufficiency. Never assume intake metadata includes a needs assessment.
 
 Ask specifically for what is missing, such as “Can the owner provide the access policy in force before the May revision, including its effective date?” Recheck intake after additions. If the user wants to proceed with gaps, explain the exact missing needs reported by Skadi and obtain agreement to that set before passing it to `start_map_build` in `acknowledge_missing_evidence_needs`. If the set is unclear or changes, verify it again with the user. Never guess or acknowledge every category by default.
