@@ -70,6 +70,7 @@ MAP_ERRORS = {
     "map_edit_already_withdrawn": "This edit was already undone.",
     "map_edit_depended_on": "A later map edit depends on this change.",
     "map_edit_invalid": "Check the indicated change against the current map.",
+    "map_legacy_edit_unsupported": "This edit exceeds the existing key or field limits. Only replace text the user wants changed.",
     "map_edit_not_found": "This edit is outside the current map history.",
     "map_edit_stale": "Read the current map position and preview the change again.",
     "map_match_requires_browser": "Review doubtful matches in Skadi.",
@@ -299,6 +300,8 @@ class Service:
         is_map = name in MAP_TOOLS or (
             name == "get_operation" and isinstance(value, dict) and value.get("kind") in ("map_edit", "map_statement")
         )
+        if name in MAP_TOOLS and not result.get("isError"):
+            require(isinstance(value, dict))
         if is_map and isinstance(value, dict):
             if detail is None and not result.get("isError"):
                 return map_result(value)

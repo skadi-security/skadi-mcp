@@ -1779,7 +1779,7 @@
               "type": "string"
             },
             "node": {
-              "$ref": "#/$defs/MapEditNodeInput"
+              "$ref": "#/$defs/MapEditNode"
             },
             "client_ref": {
               "anyOf": [
@@ -1812,7 +1812,7 @@
               "type": "string"
             },
             "edge": {
-              "$ref": "#/$defs/MapEditEdgeInput"
+              "$ref": "#/$defs/MapEditEdge"
             },
             "copy_label_from": {
               "anyOf": [
@@ -1826,7 +1826,7 @@
                 }
               ],
               "default": null,
-              "description": "Copy an existing relation label by ID without rewriting it.",
+              "description": "Copy an existing relation label by ID when it fits the edit limit.",
               "title": "Copy Label From"
             },
             "client_ref": {
@@ -1902,7 +1902,7 @@
           "title": "EditMap",
           "type": "object"
         },
-        "MapEditEdgeInput": {
+        "MapEditEdge": {
           "additionalProperties": false,
           "properties": {
             "source": {
@@ -1948,10 +1948,10 @@
             "target",
             "kind"
           ],
-          "title": "MapEditEdgeInput",
+          "title": "MapEditEdge",
           "type": "object"
         },
-        "MapEditNodeInput": {
+        "MapEditNode": {
           "additionalProperties": false,
           "properties": {
             "name": {
@@ -2085,7 +2085,7 @@
             "name",
             "kind"
           ],
-          "title": "MapEditNodeInput",
+          "title": "MapEditNode",
           "type": "object"
         },
         "MapFact": {
@@ -2379,7 +2379,7 @@
             "node": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/MapEditNodeInput"
+                  "$ref": "#/$defs/MapEditNode"
                 },
                 {
                   "type": "null"
@@ -2398,7 +2398,7 @@
                 }
               ],
               "default": null,
-              "description": "Change only supplied fields. Preserves existing legacy text."
+              "description": "Change only supplied fields. A patch is refused if the resulting record exceeds existing edit limits."
             }
           },
           "required": [
@@ -2486,7 +2486,7 @@
               "type": "string"
             },
             "node": {
-              "$ref": "#/$defs/MapEditNodeInput"
+              "$ref": "#/$defs/MapEditNode"
             },
             "client_ref": {
               "anyOf": [
@@ -2519,7 +2519,7 @@
               "type": "string"
             },
             "edge": {
-              "$ref": "#/$defs/MapEditEdgeInput"
+              "$ref": "#/$defs/MapEditEdge"
             },
             "copy_label_from": {
               "anyOf": [
@@ -2533,7 +2533,7 @@
                 }
               ],
               "default": null,
-              "description": "Copy an existing relation label by ID without rewriting it.",
+              "description": "Copy an existing relation label by ID when it fits the edit limit.",
               "title": "Copy Label From"
             },
             "client_ref": {
@@ -2609,7 +2609,7 @@
           "title": "EditMap",
           "type": "object"
         },
-        "MapEditEdgeInput": {
+        "MapEditEdge": {
           "additionalProperties": false,
           "properties": {
             "source": {
@@ -2655,10 +2655,10 @@
             "target",
             "kind"
           ],
-          "title": "MapEditEdgeInput",
+          "title": "MapEditEdge",
           "type": "object"
         },
-        "MapEditNodeInput": {
+        "MapEditNode": {
           "additionalProperties": false,
           "properties": {
             "name": {
@@ -2792,7 +2792,7 @@
             "name",
             "kind"
           ],
-          "title": "MapEditNodeInput",
+          "title": "MapEditNode",
           "type": "object"
         },
         "MapFact": {
@@ -3086,7 +3086,7 @@
             "node": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/MapEditNodeInput"
+                  "$ref": "#/$defs/MapEditNode"
                 },
                 {
                   "type": "null"
@@ -3105,7 +3105,7 @@
                 }
               ],
               "default": null,
-              "description": "Change only supplied fields. Preserves existing legacy text."
+              "description": "Change only supplied fields. A patch is refused if the resulting record exceeds existing edit limits."
             }
           },
           "required": [

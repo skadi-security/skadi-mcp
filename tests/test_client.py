@@ -481,6 +481,37 @@ class AuthorizationTests(unittest.TestCase):
             self.assertNotIn(marker, json.dumps(response))
             self.assertEqual(response["structuredContent"]["error"]["code"], "invalid_input")
 
+    def test_known_map_success_requires_structured_object(self):
+        service = Service(URL)
+        server = main.Server()
+        server.connection = Mock(service=service)
+        server.connection.current.return_value = GRANT
+        raw = "Inert malformed success content."
+        args = {"engagement_id": "synthetic-audit"}
+        with (
+            patch.object(main, "locked", return_value=nullcontext(None)),
+            patch.object(main, "upload") as upload,
+            patch.object(oauth, "open_browser") as browser,
+            patch.object(subprocess, "Popen") as child,
+        ):
+            for tool in ("get_enterprise_map", "list_enterprise_map_items"):
+                for shape in ({}, {"structuredContent": raw}, {"structuredContent": []}):
+                    for flag in ({}, {"isError": False}):
+                        with self.subTest(tool=tool, shape=shape, flag=flag):
+                            service.request = Mock(return_value={
+                                "jsonrpc": "2.0", "id": 1,
+                                "result": {"content": [{"type": "text", "text": raw}], **shape, **flag},
+                            })
+                            reply = server.handle({
+                                "method": "tools/call", "id": 1,
+                                "params": {"name": tool, "arguments": args},
+                            })
+                            self.assertEqual(reply["result"]["structuredContent"]["error"]["code"], "invalid_response")
+                            self.assertNotIn(raw, json.dumps(reply))
+                            service.request.assert_called_once()
+            for handler in (upload, browser, child):
+                handler.assert_not_called()
+
     def test_no_redirect_follow_or_pass_through_of_response_body(self):
         with patch("http.client.HTTPSConnection") as connection:
             response = connection.return_value.getresponse.return_value
