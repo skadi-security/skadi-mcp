@@ -1,6 +1,6 @@
 # Skadi MCP
 
-Use Codex CLI or Claude Code with existing Skadi SOC 2 audits. Version 0.3.0 starts one local stdio plugin, connects to Skadi over HTTPS and shares one browser authorization between both harnesses on this Mac. You can upload several explicitly selected files by path, follow processing, review drafts and prepare CPA handover. A qualified CPA owns the review, professional judgment and sign-off.
+Use Codex CLI or Claude Code with existing Skadi SOC 2 audits. Version 0.4.0 starts one local stdio plugin, connects to Skadi over HTTPS and shares one browser authorization between both harnesses on this Mac. You can upload several explicitly selected files by path, follow processing, read and edit the Enterprise Map, review drafts and prepare CPA handover. A qualified CPA owns the review, professional judgment and sign-off.
 
 **Preview** — Use synthetic data and the endpoint provided for your approved preview. The public default `https://mcp.skadi.ai/mcp` depends on service availability.
 
@@ -39,7 +39,9 @@ claude plugin validate ./skadi-preview
 
 Keep the generated folder in a trusted location, outside projects. Claude Code can run directly from this folder. Use only one Skadi marketplace per profile. See the [endpoint contract](docs/endpoint.md).
 
-### Upgrade to 0.3.0
+### Upgrade to 0.4.0
+
+Update the Skadi Engine before distributing the matching plugin. Existing connections keep their original permissions. Restart the harness after updating the plugin. For map edits, reconnect and explicitly select **Edit the Enterprise Map and company statement** and **Read the map, risks, controls, and AI Review drafts** for the chosen audit. Existing evidence and review tools also work with an older supported Engine.
 
 Stop active transfers and close all old sessions. From 0.2.1 or 0.2.0, keep `~/.skadi-mcp` and the existing Keychain connection. Continue existing single uploads with the same endpoint and arguments to preserve their operation IDs. Switching to the batch tool starts a separate action. Check the audit before resuming interrupted work. If 0.2.0 lost a session creation reply, it may have no record of the original selection. Verify the intended file again before continuing.
 
@@ -52,7 +54,7 @@ codex plugin add skadi@skadi-mcp
 claude plugin update skadi@skadi-mcp
 ```
 
-Restart the CLI and verify version 0.3.0. List the selected audits and reconnect if needed. Keep the marketplace and cache private and trusted. Anyone able to change the executable plugin can act with your access.
+Restart the CLI and verify version 0.4.0. List the selected audits and reconnect if needed. Keep the marketplace and cache private and trusted. Anyone able to change the executable plugin can act with your access.
 
 ## Connect and disconnect
 
@@ -61,6 +63,14 @@ Restart the CLI and verify version 0.3.0. List the selected audits and reconnect
 3. Return to the CLI and run `list_engagements`. Confirm the intended audit before writing. Map confirmation and CPA handover still require separate browser approval.
 
 Ask the plugin to call `skadi_disconnect` to sign out of both CLIs for this endpoint. You can also revoke access in Skadi **Connected apps**. Reconnect after expiry, revocation or a policy change. To switch accounts or permissions, disconnect first and restart other open sessions. Clearing credentials locally does not confirm remote revocation. After an authorization or policy error, interrupted refresh or uncertain sign-out, verify disconnection in **Connected apps**. If another session reconnects, start a new harness session and verify the audit. Never paste browser addresses from sign-in, codes, cookies or tokens into a prompt.
+
+## Read and edit the Enterprise Map
+
+Select your audit and check its current map with `get_enterprise_map_overview`. The results identify the generated snapshot and company edit revision, show counts by node and relation kind, and include the current company statement. Use `list_enterprise_map_items` to filter and page records, then `get_enterprise_map_item` for one block or relation and its available generated citation locations. The older `get_enterprise_map` tool still returns the full effective map.
+
+Authorized editors can add, change or remove systems and their parts, applications, data stores, environments, teams, roles, people, vendors, policies and procedures (`process`). Set block descriptions, categories, ownership, facts and system grouping. Relations are directed and can be added or removed. Replace a relation by removing its ID and adding the new relation in the same batch. Map changes are company statements. Preserve actual evidence and let Skadi show the generated citations separately.
+
+Preview the exact edit or undo with `preview_enterprise_map_change` and review its impact. Removing a system removes its parts and all incident relations, and later edits can block an undo. When the requested changes are clear, send the exact previewed position, change and token to `apply_enterprise_map_change` with a stable idempotency key. If the map changed, read it again and review a new preview before applying. Use `update_enterprise_map_statement` with the statement revision to give context for a future build. Open Skadi to resolve doubtful matches, confirm the map or approve CPA handover.
 
 ## Upload selected files
 

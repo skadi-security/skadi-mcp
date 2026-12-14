@@ -46,6 +46,7 @@ SCOPES = (
     "audits:read evidence:read evidence:write assessment:read assessment:write "
     "map:confirm cpa:read cpa:submit responses:write"
 )
+MAP_EDIT_SCOPE = "map:write"
 AUTH = "Call skadi_connect to sign in and review audit access and the current policy in your browser."
 NETWORK = "Check the Skadi service and TLS trust. Check existing operations before retrying a write."
 CAPACITY = "Wait a minute and check the existing operation before retrying."
@@ -196,6 +197,7 @@ class Service:
             require(
                 isinstance(document.get(key), list) and all(isinstance(x, str) for x in document[key])
             )
+        shared_scopes = set(auth["scopes_supported"]) & set(protected["scopes_supported"])
         require(
             protected.get("resource") == self.resource
             and protected.get("authorization_servers") == [self.issuer]
@@ -211,11 +213,11 @@ class Service:
             and "S256" in auth.get("code_challenge_methods_supported", [])
             and "code" in auth.get("response_types_supported", [])
             and {"authorization_code", "refresh_token"} <= set(auth.get("grant_types_supported", []))
-            and set(SCOPES.split())
-            <= set(auth.get("scopes_supported", [])) & set(protected.get("scopes_supported", [])),
+            and set(SCOPES.split()) <= shared_scopes,
             "metadata_mismatch",
             "OAuth metadata does not match this Skadi installation. Check the endpoint.",
         )
+        return f"{SCOPES} {MAP_EDIT_SCOPE}" if MAP_EDIT_SCOPE in shared_scopes else SCOPES
 
     def call(self, token, name, arguments):
         reply = self.request(
@@ -230,6 +232,10 @@ class Service:
         )
         result = reply.get("result")
         require(reply.get("jsonrpc") == "2.0" and reply.get("id") == 1 and isinstance(result, dict))
+        if result.get("isError") is True and result.get("content") == [
+            {"type": "text", "text": f"Unknown tool: {name}"},
+        ]:
+            raise Refused("tool_unavailable", "This Skadi service does not offer the requested tool. Open the audit in Skadi.")
         detail = (result.get("structuredContent") or {}).get("error") or {}
         if detail.get("code") in ("authentication_required", "policy_acceptance_required"):
             raise Refused(detail["code"], AUTH)

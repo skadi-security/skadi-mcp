@@ -4,7 +4,17 @@ The plugin exposes one MCP stdio server named `skadi`. Codex resolves `cwd` from
 
 `python3 -I -B scripts/package-skadi-plugins.py <new-directory>` reproduces both marketplace catalogs, both plugin manifests, launch configurations, skill and client. The generator copies a fixed list of files. Only `client/endpoint.txt` varies with `--url`. The URL must use a lowercase HTTPS hostname, optional non-default port and exact path `/mcp`. The planned default is `https://mcp.skadi.ai/mcp`. Use an approved service with a certificate trusted by the Mac system CA bundle. For disposable localhost tests only, the process accepts an absolute `SSL_CERT_FILE` CA bundle. HTTP redirects are disabled in the client.
 
-The bundled `client/catalog.json` is the public service's 23-tool discovery result, available before login. Update it with the matching server release and compare with authenticated `tools/list`. Workflow calls go to the stateless JSON Streamable HTTP endpoint using protocol 2025-11-25. The local server also provides `skadi_connect`, `skadi_disconnect`, `upload_local_evidence` and `upload_local_evidence_batch`. Local upload arguments never go to a remote path tool.
+The bundled `client/catalog.json` is the public service's 29-tool discovery result, available before login. Update it with the matching server release and compare with authenticated `tools/list`. Workflow calls go to the stateless JSON Streamable HTTP endpoint using protocol 2025-11-25. The local server also provides `skadi_connect`, `skadi_disconnect`, `upload_local_evidence` and `upload_local_evidence_batch`. Local upload arguments never go to a remote path tool.
+
+## Enterprise Map compatibility
+
+Deploy the Engine that advertises `map:write` and the new map tools before distributing the matching plugin. The plugin requests this optional scope only when both verified OAuth discovery documents advertise it. All previous tools and scope names remain available. A new plugin can connect to the previous Engine, which responds that the new tools are unavailable. Older plugins retain the whole-map read and their existing grants.
+
+Scope `assessment:read` serves the new map reads. Browser consent for `map:write` permits editorial writes within the selected audit and the caller's live Skadi role. An existing grant cannot gain the scope through refresh. Scope `map:confirm` still only requests browser confirmation. Neither company edits nor the statement change source evidence, and already-submitted CPA packages stay pinned.
+
+The preview is scoped to the grant, engagement, snapshot, edit sequence and exact change. A rebuild can change the snapshot while leaving the edit sequence alone. Read pages at the same position, following `next_offset`; a stale position requires starting again. The detail tool returns full editable fields and paged citation locations. Only tool arguments go to the Skadi API. The plugin opens no local files for map actions and stores no map data or edit tokens on disk.
+
+Apply returns an operation receipt. Retry a lost reply with identical arguments and the same key or look up the operation if its ID is known. If the receipt reports an unknown outcome, inspect the map and edit history. An unchanged retry cannot write past the original map or company-statement revision. A different edit needs its own authorization, preview and key.
 
 ## Browser authorization
 
