@@ -425,6 +425,10 @@ class Packaging(unittest.TestCase):
                         expected = (ROOT if i == 0 else base / "1") / file.relative_to(target)
                         self.assertEqual(file.read_bytes(), expected.read_bytes())
             directory = base / "2/plugins/skadi"
+            skills = Path("plugins/skadi/skills")
+            for source in (ROOT / skills).rglob("*.md"):
+                packaged = base / "2" / source.relative_to(ROOT)
+                self.assertEqual(packaged.read_bytes(), source.read_bytes())
             for manifest in ("codex.mcp.json", ".mcp.json"):
                 settings = json.loads((directory / manifest).read_text())["mcpServers"]["skadi"]
                 args = [

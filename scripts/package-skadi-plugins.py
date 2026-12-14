@@ -28,14 +28,17 @@ def main() -> None:
     root.mkdir(parents=True, exist_ok=False)
     plugin = root / "plugins" / "skadi"
     source = SOURCE
-    shutil.copyfile(source.parents[1] / "README.md", root / "README.md")
+    for name in ("README.md", "docs/endpoint.md"):
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source.parents[1] / name, root / name)
     (plugin / "client").mkdir(parents=True)
     for name in ("main.py", "transport.py", "storage.py", "oauth.py", "evidence.py", "batch.py", "catalog.json"):
         shutil.copyfile(source / "client" / name, plugin / "client" / name)
     (plugin / "client/endpoint.txt").write_text(args.url + "\n", encoding="ascii")
-    skill = Path("skills/skadi/SKILL.md")
-    (plugin / skill).parent.mkdir(parents=True)
-    shutil.copyfile(source / skill, plugin / skill)
+    for name in ("SKILL.md", "references/starter-pack.md"):
+        skill = Path("skills/skadi") / name
+        (plugin / skill).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source / skill, plugin / skill)
     manifest = {
         "name": "skadi",
         "version": "0.3.0",
