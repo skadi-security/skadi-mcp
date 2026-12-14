@@ -1741,6 +1741,18 @@
             }
           ],
           "title": "Next Citation Offset"
+        },
+        "excerpted_fields": {
+          "items": {
+            "enum": [
+              "name",
+              "description",
+              "label"
+            ],
+            "type": "string"
+          },
+          "title": "Excerpted Fields",
+          "type": "array"
         }
       },
       "title": "ItemResult",
@@ -1767,7 +1779,7 @@
               "type": "string"
             },
             "node": {
-              "$ref": "#/$defs/MapEditNode"
+              "$ref": "#/$defs/MapEditNodeInput"
             },
             "client_ref": {
               "anyOf": [
@@ -1800,7 +1812,22 @@
               "type": "string"
             },
             "edge": {
-              "$ref": "#/$defs/MapEditEdge"
+              "$ref": "#/$defs/MapEditEdgeInput"
+            },
+            "copy_label_from": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Copy an existing relation label by ID without rewriting it.",
+              "title": "Copy Label From"
             },
             "client_ref": {
               "anyOf": [
@@ -1875,7 +1902,7 @@
           "title": "EditMap",
           "type": "object"
         },
-        "MapEditEdge": {
+        "MapEditEdgeInput": {
           "additionalProperties": false,
           "properties": {
             "source": {
@@ -1921,10 +1948,10 @@
             "target",
             "kind"
           ],
-          "title": "MapEditEdge",
+          "title": "MapEditEdgeInput",
           "type": "object"
         },
-        "MapEditNode": {
+        "MapEditNodeInput": {
           "additionalProperties": false,
           "properties": {
             "name": {
@@ -2058,7 +2085,7 @@
             "name",
             "kind"
           ],
-          "title": "MapEditNode",
+          "title": "MapEditNodeInput",
           "type": "object"
         },
         "MapFact": {
@@ -2080,6 +2107,164 @@
             "value"
           ],
           "title": "MapFact",
+          "type": "object"
+        },
+        "MapNodePatch": {
+          "additionalProperties": false,
+          "description": "Only supplied fields change. Null clears the nullable fields.",
+          "properties": {
+            "name": {
+              "anyOf": [
+                {
+                  "maxLength": 240,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Name"
+            },
+            "kind": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "system",
+                    "application",
+                    "data_store",
+                    "vendor",
+                    "team",
+                    "role",
+                    "person",
+                    "policy",
+                    "process",
+                    "environment"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Kind"
+            },
+            "category": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "cloud",
+                    "server",
+                    "container",
+                    "function",
+                    "network",
+                    "edge",
+                    "firewall",
+                    "web",
+                    "mobile",
+                    "api",
+                    "job",
+                    "database",
+                    "warehouse",
+                    "bucket",
+                    "queue",
+                    "cache",
+                    "backup",
+                    "logs",
+                    "identity",
+                    "secrets",
+                    "scanner",
+                    "mdm",
+                    "repo",
+                    "pipeline",
+                    "tracker",
+                    "monitoring",
+                    "chat",
+                    "email",
+                    "docs",
+                    "ai",
+                    "payments",
+                    "finance",
+                    "hr",
+                    "crm",
+                    "support",
+                    "team",
+                    "person",
+                    "role",
+                    "vendor",
+                    "laptop",
+                    "policy",
+                    "process"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Category"
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "own",
+                    "external"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Owner"
+            },
+            "parent": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Parent"
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Description"
+            },
+            "facts": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/$defs/MapFact"
+                  },
+                  "maxItems": 20,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Facts"
+            }
+          },
+          "title": "MapNodePatch",
           "type": "object"
         },
         "Position": {
@@ -2192,14 +2377,33 @@
               "type": "string"
             },
             "node": {
-              "$ref": "#/$defs/MapEditNode",
-              "description": "Complete editable node fields. Copy unchanged fields from the item read."
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MapEditNodeInput"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "A complete replacement when all fields are supplied."
+            },
+            "patch": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MapNodePatch"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Change only supplied fields. Preserves existing legacy text."
             }
           },
           "required": [
             "op",
-            "node_id",
-            "node"
+            "node_id"
           ],
           "title": "UpdateNode",
           "type": "object"
@@ -2282,7 +2486,7 @@
               "type": "string"
             },
             "node": {
-              "$ref": "#/$defs/MapEditNode"
+              "$ref": "#/$defs/MapEditNodeInput"
             },
             "client_ref": {
               "anyOf": [
@@ -2315,7 +2519,22 @@
               "type": "string"
             },
             "edge": {
-              "$ref": "#/$defs/MapEditEdge"
+              "$ref": "#/$defs/MapEditEdgeInput"
+            },
+            "copy_label_from": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Copy an existing relation label by ID without rewriting it.",
+              "title": "Copy Label From"
             },
             "client_ref": {
               "anyOf": [
@@ -2390,7 +2609,7 @@
           "title": "EditMap",
           "type": "object"
         },
-        "MapEditEdge": {
+        "MapEditEdgeInput": {
           "additionalProperties": false,
           "properties": {
             "source": {
@@ -2436,10 +2655,10 @@
             "target",
             "kind"
           ],
-          "title": "MapEditEdge",
+          "title": "MapEditEdgeInput",
           "type": "object"
         },
-        "MapEditNode": {
+        "MapEditNodeInput": {
           "additionalProperties": false,
           "properties": {
             "name": {
@@ -2573,7 +2792,7 @@
             "name",
             "kind"
           ],
-          "title": "MapEditNode",
+          "title": "MapEditNodeInput",
           "type": "object"
         },
         "MapFact": {
@@ -2595,6 +2814,164 @@
             "value"
           ],
           "title": "MapFact",
+          "type": "object"
+        },
+        "MapNodePatch": {
+          "additionalProperties": false,
+          "description": "Only supplied fields change. Null clears the nullable fields.",
+          "properties": {
+            "name": {
+              "anyOf": [
+                {
+                  "maxLength": 240,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Name"
+            },
+            "kind": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "system",
+                    "application",
+                    "data_store",
+                    "vendor",
+                    "team",
+                    "role",
+                    "person",
+                    "policy",
+                    "process",
+                    "environment"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Kind"
+            },
+            "category": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "cloud",
+                    "server",
+                    "container",
+                    "function",
+                    "network",
+                    "edge",
+                    "firewall",
+                    "web",
+                    "mobile",
+                    "api",
+                    "job",
+                    "database",
+                    "warehouse",
+                    "bucket",
+                    "queue",
+                    "cache",
+                    "backup",
+                    "logs",
+                    "identity",
+                    "secrets",
+                    "scanner",
+                    "mdm",
+                    "repo",
+                    "pipeline",
+                    "tracker",
+                    "monitoring",
+                    "chat",
+                    "email",
+                    "docs",
+                    "ai",
+                    "payments",
+                    "finance",
+                    "hr",
+                    "crm",
+                    "support",
+                    "team",
+                    "person",
+                    "role",
+                    "vendor",
+                    "laptop",
+                    "policy",
+                    "process"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Category"
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "own",
+                    "external"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Owner"
+            },
+            "parent": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Parent"
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Description"
+            },
+            "facts": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/$defs/MapFact"
+                  },
+                  "maxItems": 20,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Facts"
+            }
+          },
+          "title": "MapNodePatch",
           "type": "object"
         },
         "Position": {
@@ -2707,14 +3084,33 @@
               "type": "string"
             },
             "node": {
-              "$ref": "#/$defs/MapEditNode",
-              "description": "Complete editable node fields. Copy unchanged fields from the item read."
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MapEditNodeInput"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "A complete replacement when all fields are supplied."
+            },
+            "patch": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MapNodePatch"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Change only supplied fields. Preserves existing legacy text."
             }
           },
           "required": [
             "op",
-            "node_id",
-            "node"
+            "node_id"
           ],
           "title": "UpdateNode",
           "type": "object"
