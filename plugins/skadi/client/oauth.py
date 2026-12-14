@@ -12,7 +12,7 @@ import time
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from storage import Keychain, locked
-from transport import AUTH, SCOPES, Refused, require
+from transport import AUTH, Refused, require
 
 LIFETIME = 300
 BROWSER = "Skadi opened the default browser on this Mac. Check the account, audits, permissions and policy before allowing. Then call list_engagements."
@@ -37,7 +37,7 @@ def open_browser(address):
 
 
 def authorize(service, listener, state, verifier):
-    service.discover()
+    scopes = service.discover()
     redirect = "http://127.0.0.1:%d/callback" % listener.getsockname()[1]
     registration = service.request(
         "/register",
@@ -47,6 +47,7 @@ def authorize(service, listener, state, verifier):
             "grant_types": ["authorization_code", "refresh_token"],
             "response_types": ["code"],
             "token_endpoint_auth_method": "none",
+            "scope": scopes,
         },
     )
     client = registration.get("client_id", "")
@@ -66,7 +67,7 @@ def authorize(service, listener, state, verifier):
                 "redirect_uri": redirect,
                 "resource": service.resource,
                 "response_type": "code",
-                "scope": SCOPES,
+                "scope": scopes,
                 "state": state,
                 "code_challenge_method": "S256",
                 "code_challenge": challenge,

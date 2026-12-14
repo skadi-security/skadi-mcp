@@ -46,10 +46,68 @@ SCOPES = (
     "audits:read evidence:read evidence:write assessment:read assessment:write "
     "map:confirm cpa:read cpa:submit responses:write"
 )
+MAP_EDIT_SCOPE = "map:write"
 AUTH = "Call skadi_connect to sign in and review audit access and the current policy in your browser."
 NETWORK = "Check the Skadi service and TLS trust. Check existing operations before retrying a write."
 CAPACITY = "Wait a minute and check the existing operation before retrying."
 TIME_LIMIT = "Check the existing operation, then retry with exactly the same arguments."
+
+
+MAP_TOOLS = frozenset({
+    "get_enterprise_map", "get_enterprise_map_overview", "list_enterprise_map_items",
+    "get_enterprise_map_item", "preview_enterprise_map_change", "apply_enterprise_map_change",
+    "update_enterprise_map_statement",
+})
+MAP_ERRORS = {
+    "access_denied": "Skadi denied the action.",
+    "authorization_changed": "Verify the audit's current permissions in Skadi.",
+    "capacity": CAPACITY,
+    "conflict": "Read current state before trying again.",
+    "engagement_archived": "This audit is archived.",
+    "idempotency_conflict": "This key already identifies a different action.",
+    "insufficient_scope": "Reconnect in Skadi with the required permission.",
+    "invalid_input": "Check the tool arguments.",
+    "map_edit_already_withdrawn": "This edit was already undone.",
+    "map_edit_depended_on": "A later map edit depends on this change.",
+    "map_edit_invalid": "Check the indicated change against the current map.",
+    "map_legacy_edit_unsupported": "This edit exceeds the existing key or field limits. Only replace text the user wants changed.",
+    "map_edit_not_found": "This edit is outside the current map history.",
+    "map_edit_stale": "Read the current map position and preview the change again.",
+    "map_match_requires_browser": "Review doubtful matches in Skadi.",
+    "map_operation_expired": "This write claim expired. Check its operation before starting another action.",
+    "map_preview_required": "Preview this exact change under current access before applying it.",
+    "map_rebuild_required": "Open the Enterprise Map in Skadi to check its build.",
+    "map_statement_stale": "Read the current company statement and its revision.",
+    "map_v2_not_enabled": "Open the Enterprise Map in Skadi to check availability.",
+    "not_found": "Skadi could not find the selected record.",
+    "response_too_large": "Open the audit in Skadi to view this record.",
+    "unavailable": "Skadi could not complete the action.",
+}
+
+
+def map_result(value, error=None):
+    # Keep map fields verbatim as structured data. Render one matching text representation.
+    if error is not None:
+        code = error.get("code")
+        if not isinstance(code, str) or code not in MAP_ERRORS:
+            code = "unavailable"
+        clean = {"code": code, "message": MAP_ERRORS[code]}
+        step = error.get("step")
+        if type(step) is int and 0 <= step < 20:
+            clean["step"] = step
+        safe = {}
+        if isinstance(operation := value.get("operation_id"), str) and re.fullmatch(r"[a-f0-9]{32}", operation):
+            safe["operation_id"] = operation
+        if value.get("status") == "failed":
+            safe["status"] = "failed"
+        if value.get("kind") in ("map_edit", "map_statement"):
+            safe["kind"] = value["kind"]
+        value = {**safe, "error": clean}
+    return {
+        "structuredContent": value,
+        "content": [{"type": "text", "text": json.dumps(value)}],
+        "isError": error is not None,
+    }
 
 
 def interrupt(sock):
@@ -196,6 +254,7 @@ class Service:
             require(
                 isinstance(document.get(key), list) and all(isinstance(x, str) for x in document[key])
             )
+        shared_scopes = set(auth["scopes_supported"]) & set(protected["scopes_supported"])
         require(
             protected.get("resource") == self.resource
             and protected.get("authorization_servers") == [self.issuer]
@@ -211,11 +270,11 @@ class Service:
             and "S256" in auth.get("code_challenge_methods_supported", [])
             and "code" in auth.get("response_types_supported", [])
             and {"authorization_code", "refresh_token"} <= set(auth.get("grant_types_supported", []))
-            and set(SCOPES.split())
-            <= set(auth.get("scopes_supported", [])) & set(protected.get("scopes_supported", [])),
+            and set(SCOPES.split()) <= shared_scopes,
             "metadata_mismatch",
             "OAuth metadata does not match this Skadi installation. Check the endpoint.",
         )
+        return f"{SCOPES} {MAP_EDIT_SCOPE}" if MAP_EDIT_SCOPE in shared_scopes else SCOPES
 
     def call(self, token, name, arguments):
         reply = self.request(
@@ -230,7 +289,26 @@ class Service:
         )
         result = reply.get("result")
         require(reply.get("jsonrpc") == "2.0" and reply.get("id") == 1 and isinstance(result, dict))
-        detail = (result.get("structuredContent") or {}).get("error") or {}
-        if detail.get("code") in ("authentication_required", "policy_acceptance_required"):
+        if result.get("isError") is True and result.get("content") == [
+            {"type": "text", "text": f"Unknown tool: {name}"},
+        ]:
+            raise Refused("tool_unavailable", "This Skadi service does not offer the requested tool. Open the audit in Skadi.")
+        value = result.get("structuredContent")
+        detail = value.get("error") if isinstance(value, dict) else None
+        if isinstance(detail, dict) and detail.get("code") in ("authentication_required", "policy_acceptance_required"):
             raise Refused(detail["code"], AUTH)
+        is_map = name in MAP_TOOLS or (
+            name == "get_operation" and isinstance(value, dict) and value.get("kind") in ("map_edit", "map_statement")
+        )
+        if name in MAP_TOOLS and not result.get("isError"):
+            require(isinstance(value, dict))
+        if is_map and isinstance(value, dict):
+            if detail is None and not result.get("isError"):
+                return map_result(value)
+            return map_result(value, detail if isinstance(detail, dict) else {"code": "invalid_input"})
+        if result.get("isError"):
+            data = value if isinstance(value, dict) else {}
+            error = detail if isinstance(detail, dict) else {"code": "invalid_input"}
+            return map_result(data, error)
+
         return result

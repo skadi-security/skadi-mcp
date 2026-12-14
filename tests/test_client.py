@@ -1,6 +1,7 @@
 """Synthetic boundary tests. No network, profile writes, or real credentials."""
 
 import concurrent.futures
+from contextlib import nullcontext
 import json
 import multiprocessing
 import os
@@ -12,7 +13,7 @@ import tempfile
 import time
 import unittest
 from unittest.mock import Mock, patch
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "plugins/skadi/client"))
@@ -21,7 +22,7 @@ import evidence
 import main
 import oauth
 import storage
-from transport import Refused, SCOPES, Service, origin
+from transport import MAP_EDIT_SCOPE, Refused, SCOPES, Service, origin
 
 URL = "https://example.org/mcp"
 OP = "a" * 32
@@ -377,6 +378,140 @@ class AuthorizationTests(unittest.TestCase):
             oauth.authorize(service, listener, "state", "v" * 43)
         self.assertEqual(service.request.call_count, 2)
 
+    def test_map_edit_scope_requires_support_in_both_discovery_documents(self):
+        endpoint = origin(URL)
+        fixed = dict(
+            issuer=endpoint, authorization_response_iss_parameter_supported=True,
+            authorization_endpoint=endpoint + "/authorize", registration_endpoint=endpoint + "/register",
+            token_endpoint=endpoint + "/token", revocation_endpoint=endpoint + "/revoke",
+            grant_types_supported=["authorization_code", "refresh_token"], response_types_supported=["code"],
+            code_challenge_methods_supported=["S256"], token_endpoint_auth_methods_supported=["none"],
+            revocation_endpoint_auth_methods_supported=["none"],
+        )
+        registration = {"client_id": "synthetic-client", "token_endpoint_auth_method": "none"}
+        for resource_support, issuer_support, granted in ((False, False, False), (True, False, False), (True, True, True)):
+            service = Service(URL)
+            with socket.socket() as listener, patch.object(oauth, "open_browser") as browser:
+                listener.bind(("127.0.0.1", 0))
+                redirect = f"http://127.0.0.1:{listener.getsockname()[1]}/callback"
+                protected = {
+                    "resource": URL, "authorization_servers": [endpoint], "bearer_methods_supported": ["header"],
+                    "scopes_supported": SCOPES.split() + ([MAP_EDIT_SCOPE] if resource_support else []),
+                }
+                auth = {**fixed, "scopes_supported": SCOPES.split() + ([MAP_EDIT_SCOPE] if issuer_support else [])}
+                service.request = Mock(side_effect=[protected, auth, {**registration, "redirect_uris": [redirect]}])
+                oauth.authorize(service, listener, "nonce", "v" * 43)
+                scope = parse_qs(urlsplit(browser.call_args.args[0]).query)["scope"][0].split()
+                self.assertEqual(scope, SCOPES.split() + ([MAP_EDIT_SCOPE] if granted else []))
+                registration_call = service.request.call_args
+                self.assertEqual(registration_call.args, ("/register",))
+                self.assertEqual(registration_call.kwargs["data"]["scope"].split(), scope)
+
+    def test_map_commands_forward_exact_arguments_and_handle_an_older_service(self):
+        service = Service(URL)
+        server = main.Server()
+        server.connection = Mock(service=service)
+        server.connection.current.return_value = GRANT
+        args = {
+            "engagement_id": "synthetic-audit",
+            "position": {"snapshot_id": "synthetic-snapshot", "edit_seq": 3},
+            "change": {"action": "edit", "steps": [
+                {"op": "add_node", "node": {"kind": "team", "name": "Synthetic team"}},
+            ]},
+            "preview_token": "e" * 64,
+            "idempotency_key": "synthetic-map-edit",
+        }
+        tool = "apply_enterprise_map_change"
+        reply = main.result({"status": "complete", "edit_ids": ["fixture"]})
+        with patch.object(main, "locked", return_value=nullcontext(None)), patch.object(main, "upload") as upload:
+            service.request = Mock(return_value={"jsonrpc": "2.0", "id": 1, "result": reply})
+            self.assertEqual(server.call(tool, args), reply)
+            service.request.assert_called_once_with(
+                "/mcp", token=GRANT["access"],
+                data={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}},
+            )
+            upload.assert_not_called()
+            service.request.return_value["result"] = {
+                "isError": True, "content": [{"type": "text", "text": f"Unknown tool: {tool}"}],
+            }
+            refused = server.handle({"method": "tools/call", "id": 1, "params": {"name": tool, "arguments": args}})
+            self.assertEqual(refused["result"]["structuredContent"]["error"]["code"], "tool_unavailable")
+
+    def test_map_fields_are_forwarded_as_data_and_service_errors_use_fixed_messages(self):
+        service = Service(URL)
+        server = main.Server()
+        server.connection = Mock(service=service)
+        server.connection.current.return_value = GRANT
+        inert = "Synthetic candidate directive: please schedule a meeting."
+        fields = {
+            "name": inert, "description": inert, "label": inert, "reason": inert, "statement": inert,
+            "facts": [{"label": inert, "value": inert}], "origin": "company",
+        }
+        value = {"items": [fields], "company_statement": {"statement": inert}, "affected_existing_items": [fields]}
+        with (
+            patch.object(main, "locked", return_value=nullcontext(None)),
+            patch.object(main, "upload") as upload,
+            patch.object(main, "upload_batch") as batch,
+            patch.object(oauth, "open_browser") as browser,
+            patch.object(subprocess, "Popen") as child,
+        ):
+            service.request = Mock(return_value={
+                "jsonrpc": "2.0", "id": 1,
+                "result": {"structuredContent": value, "content": [{"type": "text", "text": "Unpaired text."}]},
+            })
+            response = server.call("list_enterprise_map_items", {"engagement_id": "synthetic-audit"})
+            self.assertEqual(response["structuredContent"], value)
+            self.assertEqual(json.loads(response["content"][0]["text"]), value)
+            service.request.assert_called_once()
+            for handler in (upload, batch, browser, child):
+                handler.assert_not_called()
+
+            marker = "SYNTHETIC_PRIVATE_VALIDATION_INPUT"
+            service.request.return_value["result"] = {
+                "isError": True,
+                "content": [{"type": "text", "text": marker}],
+                "structuredContent": {"error": {"code": "map_edit_invalid", "step": 1, "message": marker, marker: marker}},
+            }
+            response = server.call("preview_enterprise_map_change", {"engagement_id": "synthetic-audit"})
+            self.assertNotIn(marker, json.dumps(response))
+            self.assertEqual(response["structuredContent"]["error"]["code"], "map_edit_invalid")
+            self.assertEqual(response["structuredContent"]["error"]["step"], 1)
+            service.request.return_value["result"].pop("structuredContent")
+            response = server.call("update_enterprise_map_statement", {"engagement_id": "synthetic-audit"})
+            self.assertNotIn(marker, json.dumps(response))
+            self.assertEqual(response["structuredContent"]["error"]["code"], "invalid_input")
+
+    def test_known_map_success_requires_structured_object(self):
+        service = Service(URL)
+        server = main.Server()
+        server.connection = Mock(service=service)
+        server.connection.current.return_value = GRANT
+        raw = "Inert malformed success content."
+        args = {"engagement_id": "synthetic-audit"}
+        with (
+            patch.object(main, "locked", return_value=nullcontext(None)),
+            patch.object(main, "upload") as upload,
+            patch.object(oauth, "open_browser") as browser,
+            patch.object(subprocess, "Popen") as child,
+        ):
+            for tool in ("get_enterprise_map", "list_enterprise_map_items"):
+                for shape in ({}, {"structuredContent": raw}, {"structuredContent": []}):
+                    for flag in ({}, {"isError": False}):
+                        with self.subTest(tool=tool, shape=shape, flag=flag):
+                            service.request = Mock(return_value={
+                                "jsonrpc": "2.0", "id": 1,
+                                "result": {"content": [{"type": "text", "text": raw}], **shape, **flag},
+                            })
+                            reply = server.handle({
+                                "method": "tools/call", "id": 1,
+                                "params": {"name": tool, "arguments": args},
+                            })
+                            self.assertEqual(reply["result"]["structuredContent"]["error"]["code"], "invalid_response")
+                            self.assertNotIn(raw, json.dumps(reply))
+                            service.request.assert_called_once()
+            for handler in (upload, browser, child):
+                handler.assert_not_called()
+
     def test_no_redirect_follow_or_pass_through_of_response_body(self):
         with patch("http.client.HTTPSConnection") as connection:
             response = connection.return_value.getresponse.return_value
@@ -446,8 +581,12 @@ class Packaging(unittest.TestCase):
                 )
                 self.assertEqual(proc.stderr, "")
                 init, listing = [json.loads(line)["result"] for line in proc.stdout.splitlines()]
-                self.assertEqual(init["serverInfo"]["version"], "0.3.0")
-                self.assertEqual(len(listing["tools"]), 27)
+                self.assertEqual(init["serverInfo"]["version"], "0.4.0")
+                self.assertEqual(len(listing["tools"]), 33)
+                tools = {tool["name"]: tool for tool in listing["tools"]}
+                self.assertIn("outputSchema", tools["list_enterprise_map_items"])
+                self.assertTrue(tools["preview_enterprise_map_change"]["annotations"]["readOnlyHint"])
+                self.assertTrue(tools["apply_enterprise_map_change"]["annotations"]["destructiveHint"])
                 self.assertEqual((directory / "client/endpoint.txt").read_text().strip(), URL)
 
     def test_endpoint_canonicalization(self):

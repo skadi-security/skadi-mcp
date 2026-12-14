@@ -41,7 +41,7 @@ def main() -> None:
         shutil.copyfile(source / skill, plugin / skill)
     manifest = {
         "name": "skadi",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "description": "Work in existing Skadi audits with evidence, AI Review, and CPA follow-ups.",
     }
 

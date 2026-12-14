@@ -383,6 +383,2855 @@
     }
   },
   {
+    "name": "get_enterprise_map_overview",
+    "description": "Orient to the working Enterprise Map. Read its position, counts by type, generated summary excerpt and company statement.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engagement_id"
+      ],
+      "title": "get_enterprise_map_overviewArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "CompanyStatement": {
+          "properties": {
+            "statement": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Statement"
+            },
+            "seq": {
+              "title": "Seq",
+              "type": "integer"
+            },
+            "author_capacity": {
+              "title": "Author Capacity",
+              "type": "string"
+            },
+            "created_at": {
+              "title": "Created At",
+              "type": "string"
+            }
+          },
+          "required": [
+            "statement",
+            "seq"
+          ],
+          "title": "CompanyStatement",
+          "type": "object"
+        },
+        "MapPosition": {
+          "properties": {
+            "snapshot_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Snapshot Id"
+            },
+            "edit_seq": {
+              "title": "Edit Seq",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "snapshot_id",
+            "edit_seq"
+          ],
+          "title": "MapPosition",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "error": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "title": "Error",
+          "type": "object"
+        },
+        "position": {
+          "$ref": "#/$defs/MapPosition"
+        },
+        "view": {
+          "enum": [
+            "working",
+            "submitted"
+          ],
+          "title": "View",
+          "type": "string"
+        },
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "ready",
+                "empty",
+                "rebuild_required"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Status"
+        },
+        "can_edit": {
+          "title": "Can Edit",
+          "type": "boolean"
+        },
+        "node_counts": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "propertyNames": {
+            "enum": [
+              "system",
+              "application",
+              "data_store",
+              "vendor",
+              "team",
+              "role",
+              "person",
+              "policy",
+              "process",
+              "environment"
+            ]
+          },
+          "title": "Node Counts",
+          "type": "object"
+        },
+        "relation_counts": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "propertyNames": {
+            "enum": [
+              "hosts",
+              "stores",
+              "sends_data_to",
+              "authenticates",
+              "manages",
+              "owns",
+              "uses",
+              "governs",
+              "depends_on",
+              "other"
+            ]
+          },
+          "title": "Relation Counts",
+          "type": "object"
+        },
+        "removed_nodes": {
+          "title": "Removed Nodes",
+          "type": "integer"
+        },
+        "open_matches": {
+          "title": "Open Matches",
+          "type": "integer"
+        },
+        "orphaned_edits": {
+          "title": "Orphaned Edits",
+          "type": "integer"
+        },
+        "generated_summary_excerpt": {
+          "title": "Generated Summary Excerpt",
+          "type": "string"
+        },
+        "part_parent_kinds": {
+          "items": {
+            "enum": [
+              "system",
+              "application",
+              "data_store",
+              "vendor",
+              "team",
+              "role",
+              "person",
+              "policy",
+              "process",
+              "environment"
+            ],
+            "type": "string"
+          },
+          "title": "Part Parent Kinds",
+          "type": "array"
+        },
+        "company_statement": {
+          "$ref": "#/$defs/CompanyStatement"
+        }
+      },
+      "title": "OverviewResult",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "list_enterprise_map_items",
+    "description": "Page one collection at the overview's exact position. Filter nodes by kind, name/ID or parent ID; filter relations by kind or either endpoint ID. Consult removed nodes and edit IDs for undo; doubtful matches are reviewed in Skadi.",
+    "inputSchema": {
+      "$defs": {
+        "Position": {
+          "additionalProperties": false,
+          "description": "An exact working map position, combining a generated snapshot and its company edits.",
+          "properties": {
+            "snapshot_id": {
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Snapshot Id",
+              "type": "string"
+            },
+            "edit_seq": {
+              "minimum": 0,
+              "title": "Edit Seq",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "snapshot_id",
+            "edit_seq"
+          ],
+          "title": "Position",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/Position"
+        },
+        "collection": {
+          "default": "nodes",
+          "enum": [
+            "nodes",
+            "relations",
+            "removed_nodes",
+            "matches",
+            "edits"
+          ],
+          "title": "Collection",
+          "type": "string"
+        },
+        "offset": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 25,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "node_kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "system",
+                "application",
+                "data_store",
+                "vendor",
+                "team",
+                "role",
+                "person",
+                "policy",
+                "process",
+                "environment"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Node Kind"
+        },
+        "edge_kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "hosts",
+                "stores",
+                "sends_data_to",
+                "authenticates",
+                "manages",
+                "owns",
+                "uses",
+                "governs",
+                "depends_on",
+                "other"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Edge Kind"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "maxLength": 240,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Query"
+        },
+        "parent_id": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Id"
+        },
+        "related_node_id": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Related Node Id"
+        }
+      },
+      "required": [
+        "engagement_id",
+        "position"
+      ],
+      "title": "list_enterprise_map_itemsArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "EditItem": {
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "seq": {
+              "title": "Seq",
+              "type": "integer"
+            },
+            "op": {
+              "enum": [
+                "add_node",
+                "remove_node",
+                "update_node",
+                "add_edge",
+                "remove_edge",
+                "match_same",
+                "match_different",
+                "withdraw"
+              ],
+              "title": "Op",
+              "type": "string"
+            },
+            "node_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Node Id"
+            },
+            "edge_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Edge Id"
+            },
+            "previous_node_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Previous Node Id"
+            },
+            "withdrawn_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Withdrawn By"
+            },
+            "actor_label": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Actor Label"
+            },
+            "actor_is_viewer": {
+              "title": "Actor Is Viewer",
+              "type": "boolean"
+            },
+            "created_at": {
+              "title": "Created At",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "seq",
+            "op",
+            "node_id",
+            "edge_id",
+            "previous_node_id",
+            "withdrawn_by",
+            "actor_label",
+            "actor_is_viewer",
+            "created_at"
+          ],
+          "title": "EditItem",
+          "type": "object"
+        },
+        "MapPosition": {
+          "properties": {
+            "snapshot_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Snapshot Id"
+            },
+            "edit_seq": {
+              "title": "Edit Seq",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "snapshot_id",
+            "edit_seq"
+          ],
+          "title": "MapPosition",
+          "type": "object"
+        },
+        "MatchItem": {
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "node_id": {
+              "title": "Node Id",
+              "type": "string"
+            },
+            "previous_node_id": {
+              "title": "Previous Node Id",
+              "type": "string"
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "previous_name": {
+              "title": "Previous Name",
+              "type": "string"
+            },
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "answer": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "same",
+                    "different"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Answer"
+            }
+          },
+          "required": [
+            "id",
+            "node_id",
+            "previous_node_id",
+            "name",
+            "previous_name",
+            "reason",
+            "answer"
+          ],
+          "title": "MatchItem",
+          "type": "object"
+        },
+        "NodeItem": {
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "system",
+                "application",
+                "data_store",
+                "vendor",
+                "team",
+                "role",
+                "person",
+                "policy",
+                "process",
+                "environment"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "category": {
+              "enum": [
+                "cloud",
+                "server",
+                "container",
+                "function",
+                "network",
+                "edge",
+                "firewall",
+                "web",
+                "mobile",
+                "api",
+                "job",
+                "database",
+                "warehouse",
+                "bucket",
+                "queue",
+                "cache",
+                "backup",
+                "logs",
+                "identity",
+                "secrets",
+                "scanner",
+                "mdm",
+                "repo",
+                "pipeline",
+                "tracker",
+                "monitoring",
+                "chat",
+                "email",
+                "docs",
+                "ai",
+                "payments",
+                "finance",
+                "hr",
+                "crm",
+                "support",
+                "team",
+                "person",
+                "role",
+                "vendor",
+                "laptop",
+                "policy",
+                "process"
+              ],
+              "title": "Category",
+              "type": "string"
+            },
+            "owner": {
+              "enum": [
+                "own",
+                "external"
+              ],
+              "title": "Owner",
+              "type": "string"
+            },
+            "parent": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Parent"
+            },
+            "scope": {
+              "enum": [
+                "in_scope",
+                "out_of_scope",
+                "unknown"
+              ],
+              "title": "Scope",
+              "type": "string"
+            },
+            "origin": {
+              "enum": [
+                "generated",
+                "company"
+              ],
+              "title": "Origin",
+              "type": "string"
+            },
+            "category_source": {
+              "enum": [
+                "model",
+                "fallback",
+                "company"
+              ],
+              "title": "Category Source",
+              "type": "string"
+            },
+            "edited": {
+              "title": "Edited",
+              "type": "boolean"
+            },
+            "citation_count": {
+              "title": "Citation Count",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "kind",
+            "category",
+            "owner",
+            "parent",
+            "scope",
+            "origin",
+            "category_source",
+            "edited",
+            "citation_count"
+          ],
+          "title": "NodeItem",
+          "type": "object"
+        },
+        "RelationItem": {
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "source": {
+              "title": "Source",
+              "type": "string"
+            },
+            "target": {
+              "title": "Target",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "hosts",
+                "stores",
+                "sends_data_to",
+                "authenticates",
+                "manages",
+                "owns",
+                "uses",
+                "governs",
+                "depends_on",
+                "other"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Label"
+            },
+            "origin": {
+              "enum": [
+                "generated",
+                "company"
+              ],
+              "title": "Origin",
+              "type": "string"
+            },
+            "citation_count": {
+              "title": "Citation Count",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "source",
+            "target",
+            "kind",
+            "label",
+            "origin",
+            "citation_count"
+          ],
+          "title": "RelationItem",
+          "type": "object"
+        },
+        "RemovedItem": {
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "system",
+                "application",
+                "data_store",
+                "vendor",
+                "team",
+                "role",
+                "person",
+                "policy",
+                "process",
+                "environment"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "category": {
+              "enum": [
+                "cloud",
+                "server",
+                "container",
+                "function",
+                "network",
+                "edge",
+                "firewall",
+                "web",
+                "mobile",
+                "api",
+                "job",
+                "database",
+                "warehouse",
+                "bucket",
+                "queue",
+                "cache",
+                "backup",
+                "logs",
+                "identity",
+                "secrets",
+                "scanner",
+                "mdm",
+                "repo",
+                "pipeline",
+                "tracker",
+                "monitoring",
+                "chat",
+                "email",
+                "docs",
+                "ai",
+                "payments",
+                "finance",
+                "hr",
+                "crm",
+                "support",
+                "team",
+                "person",
+                "role",
+                "vendor",
+                "laptop",
+                "policy",
+                "process"
+              ],
+              "title": "Category",
+              "type": "string"
+            },
+            "edit_id": {
+              "title": "Edit Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "kind",
+            "category",
+            "edit_id"
+          ],
+          "title": "RemovedItem",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "error": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "title": "Error",
+          "type": "object"
+        },
+        "position": {
+          "$ref": "#/$defs/MapPosition"
+        },
+        "collection": {
+          "enum": [
+            "nodes",
+            "relations",
+            "removed_nodes",
+            "matches",
+            "edits"
+          ],
+          "title": "Collection",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/NodeItem"
+              },
+              {
+                "$ref": "#/$defs/RelationItem"
+              },
+              {
+                "$ref": "#/$defs/RemovedItem"
+              },
+              {
+                "$ref": "#/$defs/MatchItem"
+              },
+              {
+                "$ref": "#/$defs/EditItem"
+              }
+            ]
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "next_offset": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Offset"
+        }
+      },
+      "title": "PageResult",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "get_enterprise_map_item",
+    "description": "Read one map node or directed relation by stable ID, with editable fields, provenance and paged citation locators from the generated map.",
+    "inputSchema": {
+      "$defs": {
+        "Position": {
+          "additionalProperties": false,
+          "description": "An exact working map position, combining a generated snapshot and its company edits.",
+          "properties": {
+            "snapshot_id": {
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Snapshot Id",
+              "type": "string"
+            },
+            "edit_seq": {
+              "minimum": 0,
+              "title": "Edit Seq",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "snapshot_id",
+            "edit_seq"
+          ],
+          "title": "Position",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/Position"
+        },
+        "item_type": {
+          "enum": [
+            "node",
+            "relation"
+          ],
+          "title": "Item Type",
+          "type": "string"
+        },
+        "item_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Item Id",
+          "type": "string"
+        },
+        "citation_offset": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Citation Offset",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "engagement_id",
+        "position",
+        "item_type",
+        "item_id"
+      ],
+      "title": "get_enterprise_map_itemArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "$defs": {
+        "CitationLocation": {
+          "properties": {
+            "artifact_id": {
+              "title": "Artifact Id",
+              "type": "string"
+            },
+            "lines": {
+              "title": "Lines",
+              "type": "string"
+            }
+          },
+          "required": [
+            "artifact_id",
+            "lines"
+          ],
+          "title": "CitationLocation",
+          "type": "object"
+        },
+        "FactItem": {
+          "properties": {
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "value": {
+              "title": "Value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "label",
+            "value"
+          ],
+          "title": "FactItem",
+          "type": "object"
+        },
+        "MapPosition": {
+          "properties": {
+            "snapshot_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Snapshot Id"
+            },
+            "edit_seq": {
+              "title": "Edit Seq",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "snapshot_id",
+            "edit_seq"
+          ],
+          "title": "MapPosition",
+          "type": "object"
+        },
+        "NodeDetail": {
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "system",
+                "application",
+                "data_store",
+                "vendor",
+                "team",
+                "role",
+                "person",
+                "policy",
+                "process",
+                "environment"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "category": {
+              "enum": [
+                "cloud",
+                "server",
+                "container",
+                "function",
+                "network",
+                "edge",
+                "firewall",
+                "web",
+                "mobile",
+                "api",
+                "job",
+                "database",
+                "warehouse",
+                "bucket",
+                "queue",
+                "cache",
+                "backup",
+                "logs",
+                "identity",
+                "secrets",
+                "scanner",
+                "mdm",
+                "repo",
+                "pipeline",
+                "tracker",
+                "monitoring",
+                "chat",
+                "email",
+                "docs",
+                "ai",
+                "payments",
+                "finance",
+                "hr",
+                "crm",
+                "support",
+                "team",
+                "person",
+                "role",
+                "vendor",
+                "laptop",
+                "policy",
+                "process"
+              ],
+              "title": "Category",
+              "type": "string"
+            },
+            "owner": {
+              "enum": [
+                "own",
+                "external"
+              ],
+              "title": "Owner",
+              "type": "string"
+            },
+            "parent": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Parent"
+            },
+            "scope": {
+              "enum": [
+                "in_scope",
+                "out_of_scope",
+                "unknown"
+              ],
+              "title": "Scope",
+              "type": "string"
+            },
+            "origin": {
+              "enum": [
+                "generated",
+                "company"
+              ],
+              "title": "Origin",
+              "type": "string"
+            },
+            "category_source": {
+              "enum": [
+                "model",
+                "fallback",
+                "company"
+              ],
+              "title": "Category Source",
+              "type": "string"
+            },
+            "edited": {
+              "title": "Edited",
+              "type": "boolean"
+            },
+            "citation_count": {
+              "title": "Citation Count",
+              "type": "integer"
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Description"
+            },
+            "facts": {
+              "items": {
+                "$ref": "#/$defs/FactItem"
+              },
+              "title": "Facts",
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "kind",
+            "category",
+            "owner",
+            "parent",
+            "scope",
+            "origin",
+            "category_source",
+            "edited",
+            "citation_count",
+            "description",
+            "facts"
+          ],
+          "title": "NodeDetail",
+          "type": "object"
+        },
+        "RelationItem": {
+          "properties": {
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "source": {
+              "title": "Source",
+              "type": "string"
+            },
+            "target": {
+              "title": "Target",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "hosts",
+                "stores",
+                "sends_data_to",
+                "authenticates",
+                "manages",
+                "owns",
+                "uses",
+                "governs",
+                "depends_on",
+                "other"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Label"
+            },
+            "origin": {
+              "enum": [
+                "generated",
+                "company"
+              ],
+              "title": "Origin",
+              "type": "string"
+            },
+            "citation_count": {
+              "title": "Citation Count",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "source",
+            "target",
+            "kind",
+            "label",
+            "origin",
+            "citation_count"
+          ],
+          "title": "RelationItem",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "error": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ]
+          },
+          "title": "Error",
+          "type": "object"
+        },
+        "position": {
+          "$ref": "#/$defs/MapPosition"
+        },
+        "item_type": {
+          "enum": [
+            "node",
+            "relation"
+          ],
+          "title": "Item Type",
+          "type": "string"
+        },
+        "item": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NodeDetail"
+            },
+            {
+              "$ref": "#/$defs/RelationItem"
+            }
+          ],
+          "title": "Item"
+        },
+        "citation_locations": {
+          "items": {
+            "$ref": "#/$defs/CitationLocation"
+          },
+          "title": "Citation Locations",
+          "type": "array"
+        },
+        "next_citation_offset": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Citation Offset"
+        },
+        "excerpted_fields": {
+          "items": {
+            "enum": [
+              "name",
+              "description",
+              "label"
+            ],
+            "type": "string"
+          },
+          "title": "Excerpted Fields",
+          "type": "array"
+        }
+      },
+      "title": "ItemResult",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "preview_enterprise_map_change",
+    "description": "Validate an exact edit batch or undo and page its impact without saving. Removing a system also removes its parts and all their incident relations. Use client_ref to link new nodes in the same batch. Use process for a procedure. Review all affected items before applying.",
+    "inputSchema": {
+      "$defs": {
+        "AddNode": {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "add_node",
+              "title": "Op",
+              "type": "string"
+            },
+            "node": {
+              "$ref": "#/$defs/MapEditNode"
+            },
+            "client_ref": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Client Ref"
+            }
+          },
+          "required": [
+            "op",
+            "node"
+          ],
+          "title": "AddNode",
+          "type": "object"
+        },
+        "AddRelation": {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "add_edge",
+              "title": "Op",
+              "type": "string"
+            },
+            "edge": {
+              "$ref": "#/$defs/MapEditEdge"
+            },
+            "copy_label_from": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Copy an existing relation label by ID when it fits the edit limit.",
+              "title": "Copy Label From"
+            },
+            "client_ref": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Client Ref"
+            }
+          },
+          "required": [
+            "op",
+            "edge"
+          ],
+          "title": "AddRelation",
+          "type": "object"
+        },
+        "EditMap": {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "const": "edit",
+              "title": "Action",
+              "type": "string"
+            },
+            "steps": {
+              "items": {
+                "discriminator": {
+                  "mapping": {
+                    "add_edge": "#/$defs/AddRelation",
+                    "add_node": "#/$defs/AddNode",
+                    "remove_edge": "#/$defs/RemoveRelation",
+                    "remove_node": "#/$defs/RemoveNode",
+                    "update_node": "#/$defs/UpdateNode"
+                  },
+                  "propertyName": "op"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/AddNode"
+                  },
+                  {
+                    "$ref": "#/$defs/UpdateNode"
+                  },
+                  {
+                    "$ref": "#/$defs/RemoveNode"
+                  },
+                  {
+                    "$ref": "#/$defs/AddRelation"
+                  },
+                  {
+                    "$ref": "#/$defs/RemoveRelation"
+                  }
+                ]
+              },
+              "maxItems": 20,
+              "minItems": 1,
+              "title": "Steps",
+              "type": "array"
+            }
+          },
+          "required": [
+            "action",
+            "steps"
+          ],
+          "title": "EditMap",
+          "type": "object"
+        },
+        "MapEditEdge": {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "title": "Source",
+              "type": "string"
+            },
+            "target": {
+              "title": "Target",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "hosts",
+                "stores",
+                "sends_data_to",
+                "authenticates",
+                "manages",
+                "owns",
+                "uses",
+                "governs",
+                "depends_on",
+                "other"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "maxLength": 240,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Label"
+            }
+          },
+          "required": [
+            "source",
+            "target",
+            "kind"
+          ],
+          "title": "MapEditEdge",
+          "type": "object"
+        },
+        "MapEditNode": {
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "maxLength": 240,
+              "title": "Name",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "system",
+                "application",
+                "data_store",
+                "vendor",
+                "team",
+                "role",
+                "person",
+                "policy",
+                "process",
+                "environment"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "category": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "cloud",
+                    "server",
+                    "container",
+                    "function",
+                    "network",
+                    "edge",
+                    "firewall",
+                    "web",
+                    "mobile",
+                    "api",
+                    "job",
+                    "database",
+                    "warehouse",
+                    "bucket",
+                    "queue",
+                    "cache",
+                    "backup",
+                    "logs",
+                    "identity",
+                    "secrets",
+                    "scanner",
+                    "mdm",
+                    "repo",
+                    "pipeline",
+                    "tracker",
+                    "monitoring",
+                    "chat",
+                    "email",
+                    "docs",
+                    "ai",
+                    "payments",
+                    "finance",
+                    "hr",
+                    "crm",
+                    "support",
+                    "team",
+                    "person",
+                    "role",
+                    "vendor",
+                    "laptop",
+                    "policy",
+                    "process"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Category"
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "own",
+                    "external"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Owner"
+            },
+            "parent": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Parent"
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Description"
+            },
+            "facts": {
+              "items": {
+                "$ref": "#/$defs/MapFact"
+              },
+              "maxItems": 20,
+              "title": "Facts",
+              "type": "array"
+            }
+          },
+          "required": [
+            "name",
+            "kind"
+          ],
+          "title": "MapEditNode",
+          "type": "object"
+        },
+        "MapFact": {
+          "additionalProperties": false,
+          "properties": {
+            "label": {
+              "maxLength": 120,
+              "title": "Label",
+              "type": "string"
+            },
+            "value": {
+              "maxLength": 500,
+              "title": "Value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "label",
+            "value"
+          ],
+          "title": "MapFact",
+          "type": "object"
+        },
+        "MapNodePatch": {
+          "additionalProperties": false,
+          "description": "Only supplied fields change. Null clears the nullable fields.",
+          "properties": {
+            "name": {
+              "anyOf": [
+                {
+                  "maxLength": 240,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Name"
+            },
+            "kind": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "system",
+                    "application",
+                    "data_store",
+                    "vendor",
+                    "team",
+                    "role",
+                    "person",
+                    "policy",
+                    "process",
+                    "environment"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Kind"
+            },
+            "category": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "cloud",
+                    "server",
+                    "container",
+                    "function",
+                    "network",
+                    "edge",
+                    "firewall",
+                    "web",
+                    "mobile",
+                    "api",
+                    "job",
+                    "database",
+                    "warehouse",
+                    "bucket",
+                    "queue",
+                    "cache",
+                    "backup",
+                    "logs",
+                    "identity",
+                    "secrets",
+                    "scanner",
+                    "mdm",
+                    "repo",
+                    "pipeline",
+                    "tracker",
+                    "monitoring",
+                    "chat",
+                    "email",
+                    "docs",
+                    "ai",
+                    "payments",
+                    "finance",
+                    "hr",
+                    "crm",
+                    "support",
+                    "team",
+                    "person",
+                    "role",
+                    "vendor",
+                    "laptop",
+                    "policy",
+                    "process"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Category"
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "own",
+                    "external"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Owner"
+            },
+            "parent": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Parent"
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Description"
+            },
+            "facts": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/$defs/MapFact"
+                  },
+                  "maxItems": 20,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Facts"
+            }
+          },
+          "title": "MapNodePatch",
+          "type": "object"
+        },
+        "Position": {
+          "additionalProperties": false,
+          "description": "An exact working map position, combining a generated snapshot and its company edits.",
+          "properties": {
+            "snapshot_id": {
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Snapshot Id",
+              "type": "string"
+            },
+            "edit_seq": {
+              "minimum": 0,
+              "title": "Edit Seq",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "snapshot_id",
+            "edit_seq"
+          ],
+          "title": "Position",
+          "type": "object"
+        },
+        "RemoveNode": {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "remove_node",
+              "title": "Op",
+              "type": "string"
+            },
+            "node_id": {
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Node Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "node_id"
+          ],
+          "title": "RemoveNode",
+          "type": "object"
+        },
+        "RemoveRelation": {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "remove_edge",
+              "title": "Op",
+              "type": "string"
+            },
+            "edge_id": {
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Edge Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "edge_id"
+          ],
+          "title": "RemoveRelation",
+          "type": "object"
+        },
+        "UndoMap": {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "const": "undo",
+              "title": "Action",
+              "type": "string"
+            },
+            "edit_ids": {
+              "description": "Saved edit IDs in their original order.",
+              "items": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 20,
+              "minItems": 1,
+              "title": "Edit Ids",
+              "type": "array"
+            }
+          },
+          "required": [
+            "action",
+            "edit_ids"
+          ],
+          "title": "UndoMap",
+          "type": "object"
+        },
+        "UpdateNode": {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "update_node",
+              "title": "Op",
+              "type": "string"
+            },
+            "node_id": {
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Node Id",
+              "type": "string"
+            },
+            "node": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MapEditNode"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "A complete replacement when all fields are supplied."
+            },
+            "patch": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MapNodePatch"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Change only supplied fields. A patch is refused if the resulting record exceeds existing edit limits."
+            }
+          },
+          "required": [
+            "op",
+            "node_id"
+          ],
+          "title": "UpdateNode",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/Position"
+        },
+        "change": {
+          "discriminator": {
+            "mapping": {
+              "edit": "#/$defs/EditMap",
+              "undo": "#/$defs/UndoMap"
+            },
+            "propertyName": "action"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/EditMap"
+            },
+            {
+              "$ref": "#/$defs/UndoMap"
+            }
+          ],
+          "title": "Change"
+        },
+        "offset": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        },
+        "limit": {
+          "default": 25,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "engagement_id",
+        "position",
+        "change"
+      ],
+      "title": "preview_enterprise_map_changeArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "preview_enterprise_map_changeDictOutput",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "apply_enterprise_map_change",
+    "description": "Save an explicitly requested map edit batch or undo in one transaction. Copy the exact previewed change, position and token. Replace a relation by removing the old ID and adding the desired relation. A stale edit requires a fresh read and preview.",
+    "inputSchema": {
+      "$defs": {
+        "AddNode": {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "add_node",
+              "title": "Op",
+              "type": "string"
+            },
+            "node": {
+              "$ref": "#/$defs/MapEditNode"
+            },
+            "client_ref": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Client Ref"
+            }
+          },
+          "required": [
+            "op",
+            "node"
+          ],
+          "title": "AddNode",
+          "type": "object"
+        },
+        "AddRelation": {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "add_edge",
+              "title": "Op",
+              "type": "string"
+            },
+            "edge": {
+              "$ref": "#/$defs/MapEditEdge"
+            },
+            "copy_label_from": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Copy an existing relation label by ID when it fits the edit limit.",
+              "title": "Copy Label From"
+            },
+            "client_ref": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Client Ref"
+            }
+          },
+          "required": [
+            "op",
+            "edge"
+          ],
+          "title": "AddRelation",
+          "type": "object"
+        },
+        "EditMap": {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "const": "edit",
+              "title": "Action",
+              "type": "string"
+            },
+            "steps": {
+              "items": {
+                "discriminator": {
+                  "mapping": {
+                    "add_edge": "#/$defs/AddRelation",
+                    "add_node": "#/$defs/AddNode",
+                    "remove_edge": "#/$defs/RemoveRelation",
+                    "remove_node": "#/$defs/RemoveNode",
+                    "update_node": "#/$defs/UpdateNode"
+                  },
+                  "propertyName": "op"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/AddNode"
+                  },
+                  {
+                    "$ref": "#/$defs/UpdateNode"
+                  },
+                  {
+                    "$ref": "#/$defs/RemoveNode"
+                  },
+                  {
+                    "$ref": "#/$defs/AddRelation"
+                  },
+                  {
+                    "$ref": "#/$defs/RemoveRelation"
+                  }
+                ]
+              },
+              "maxItems": 20,
+              "minItems": 1,
+              "title": "Steps",
+              "type": "array"
+            }
+          },
+          "required": [
+            "action",
+            "steps"
+          ],
+          "title": "EditMap",
+          "type": "object"
+        },
+        "MapEditEdge": {
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "title": "Source",
+              "type": "string"
+            },
+            "target": {
+              "title": "Target",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "hosts",
+                "stores",
+                "sends_data_to",
+                "authenticates",
+                "manages",
+                "owns",
+                "uses",
+                "governs",
+                "depends_on",
+                "other"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "maxLength": 240,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Label"
+            }
+          },
+          "required": [
+            "source",
+            "target",
+            "kind"
+          ],
+          "title": "MapEditEdge",
+          "type": "object"
+        },
+        "MapEditNode": {
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "maxLength": 240,
+              "title": "Name",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "system",
+                "application",
+                "data_store",
+                "vendor",
+                "team",
+                "role",
+                "person",
+                "policy",
+                "process",
+                "environment"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "category": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "cloud",
+                    "server",
+                    "container",
+                    "function",
+                    "network",
+                    "edge",
+                    "firewall",
+                    "web",
+                    "mobile",
+                    "api",
+                    "job",
+                    "database",
+                    "warehouse",
+                    "bucket",
+                    "queue",
+                    "cache",
+                    "backup",
+                    "logs",
+                    "identity",
+                    "secrets",
+                    "scanner",
+                    "mdm",
+                    "repo",
+                    "pipeline",
+                    "tracker",
+                    "monitoring",
+                    "chat",
+                    "email",
+                    "docs",
+                    "ai",
+                    "payments",
+                    "finance",
+                    "hr",
+                    "crm",
+                    "support",
+                    "team",
+                    "person",
+                    "role",
+                    "vendor",
+                    "laptop",
+                    "policy",
+                    "process"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Category"
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "own",
+                    "external"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Owner"
+            },
+            "parent": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Parent"
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Description"
+            },
+            "facts": {
+              "items": {
+                "$ref": "#/$defs/MapFact"
+              },
+              "maxItems": 20,
+              "title": "Facts",
+              "type": "array"
+            }
+          },
+          "required": [
+            "name",
+            "kind"
+          ],
+          "title": "MapEditNode",
+          "type": "object"
+        },
+        "MapFact": {
+          "additionalProperties": false,
+          "properties": {
+            "label": {
+              "maxLength": 120,
+              "title": "Label",
+              "type": "string"
+            },
+            "value": {
+              "maxLength": 500,
+              "title": "Value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "label",
+            "value"
+          ],
+          "title": "MapFact",
+          "type": "object"
+        },
+        "MapNodePatch": {
+          "additionalProperties": false,
+          "description": "Only supplied fields change. Null clears the nullable fields.",
+          "properties": {
+            "name": {
+              "anyOf": [
+                {
+                  "maxLength": 240,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Name"
+            },
+            "kind": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "system",
+                    "application",
+                    "data_store",
+                    "vendor",
+                    "team",
+                    "role",
+                    "person",
+                    "policy",
+                    "process",
+                    "environment"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Kind"
+            },
+            "category": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "cloud",
+                    "server",
+                    "container",
+                    "function",
+                    "network",
+                    "edge",
+                    "firewall",
+                    "web",
+                    "mobile",
+                    "api",
+                    "job",
+                    "database",
+                    "warehouse",
+                    "bucket",
+                    "queue",
+                    "cache",
+                    "backup",
+                    "logs",
+                    "identity",
+                    "secrets",
+                    "scanner",
+                    "mdm",
+                    "repo",
+                    "pipeline",
+                    "tracker",
+                    "monitoring",
+                    "chat",
+                    "email",
+                    "docs",
+                    "ai",
+                    "payments",
+                    "finance",
+                    "hr",
+                    "crm",
+                    "support",
+                    "team",
+                    "person",
+                    "role",
+                    "vendor",
+                    "laptop",
+                    "policy",
+                    "process"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Category"
+            },
+            "owner": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "own",
+                    "external"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Owner"
+            },
+            "parent": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Parent"
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Description"
+            },
+            "facts": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/$defs/MapFact"
+                  },
+                  "maxItems": 20,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Facts"
+            }
+          },
+          "title": "MapNodePatch",
+          "type": "object"
+        },
+        "Position": {
+          "additionalProperties": false,
+          "description": "An exact working map position, combining a generated snapshot and its company edits.",
+          "properties": {
+            "snapshot_id": {
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Snapshot Id",
+              "type": "string"
+            },
+            "edit_seq": {
+              "minimum": 0,
+              "title": "Edit Seq",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "snapshot_id",
+            "edit_seq"
+          ],
+          "title": "Position",
+          "type": "object"
+        },
+        "RemoveNode": {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "remove_node",
+              "title": "Op",
+              "type": "string"
+            },
+            "node_id": {
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Node Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "node_id"
+          ],
+          "title": "RemoveNode",
+          "type": "object"
+        },
+        "RemoveRelation": {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "remove_edge",
+              "title": "Op",
+              "type": "string"
+            },
+            "edge_id": {
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Edge Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "edge_id"
+          ],
+          "title": "RemoveRelation",
+          "type": "object"
+        },
+        "UndoMap": {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "const": "undo",
+              "title": "Action",
+              "type": "string"
+            },
+            "edit_ids": {
+              "description": "Saved edit IDs in their original order.",
+              "items": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 20,
+              "minItems": 1,
+              "title": "Edit Ids",
+              "type": "array"
+            }
+          },
+          "required": [
+            "action",
+            "edit_ids"
+          ],
+          "title": "UndoMap",
+          "type": "object"
+        },
+        "UpdateNode": {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "update_node",
+              "title": "Op",
+              "type": "string"
+            },
+            "node_id": {
+              "maxLength": 256,
+              "minLength": 1,
+              "title": "Node Id",
+              "type": "string"
+            },
+            "node": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MapEditNode"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "A complete replacement when all fields are supplied."
+            },
+            "patch": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/MapNodePatch"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Change only supplied fields. A patch is refused if the resulting record exceeds existing edit limits."
+            }
+          },
+          "required": [
+            "op",
+            "node_id"
+          ],
+          "title": "UpdateNode",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/Position"
+        },
+        "change": {
+          "discriminator": {
+            "mapping": {
+              "edit": "#/$defs/EditMap",
+              "undo": "#/$defs/UndoMap"
+            },
+            "propertyName": "action"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/EditMap"
+            },
+            {
+              "$ref": "#/$defs/UndoMap"
+            }
+          ],
+          "title": "Change"
+        },
+        "preview_token": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Preview Token",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 8,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Idempotency Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engagement_id",
+        "position",
+        "change",
+        "preview_token",
+        "idempotency_key"
+      ],
+      "title": "apply_enterprise_map_changeArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "apply_enterprise_map_changeDictOutput",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "update_enterprise_map_statement",
+    "description": "Replace the company statement for a future map build, or clear it with blank text. Use company_statement.seq from the overview. The statement is management context and cannot be cited as evidence.",
+    "inputSchema": {
+      "properties": {
+        "engagement_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_.:@ -]+$",
+          "title": "Engagement Id",
+          "type": "string"
+        },
+        "statement": {
+          "maxLength": 4000,
+          "title": "Statement",
+          "type": "string"
+        },
+        "statement_revision": {
+          "minimum": 0,
+          "title": "Statement Revision",
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 8,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "title": "Idempotency Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engagement_id",
+        "statement",
+        "statement_revision",
+        "idempotency_key"
+      ],
+      "title": "update_enterprise_map_statementArguments",
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": true,
+      "title": "update_enterprise_map_statementDictOutput",
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "annotations": {
       "destructiveHint": false,
       "idempotentHint": true,
