@@ -1,6 +1,6 @@
 # Skadi MCP
 
-Use Codex CLI or Claude Code with existing Skadi SOC 2 audits. Version 0.4.0 starts one local stdio plugin, connects to Skadi over HTTPS and shares one browser authorization between both harnesses on this Mac. You can upload several explicitly selected files by path, follow processing, read and edit the Enterprise Map, review drafts and prepare CPA handover. A qualified CPA owns the review, professional judgment and sign-off.
+Use Codex CLI or Claude Code with existing Skadi SOC 2 audits. Version 0.4.1 starts one local stdio plugin, connects to Skadi over HTTPS and shares one browser authorization between both harnesses on this Mac. You can upload several explicitly selected files by path, follow processing, read and edit the Enterprise Map, review drafts and prepare CPA handover. A qualified CPA owns the review, professional judgment and sign-off.
 
 **Preview** — Use synthetic data and the endpoint provided for your approved preview. The public default `https://mcp.skadi.ai/mcp` depends on service availability.
 
@@ -39,7 +39,7 @@ claude plugin validate ./skadi-preview
 
 Keep the generated folder in a trusted location, outside projects. Claude Code can run directly from this folder. Use only one Skadi marketplace per profile. See the [endpoint contract](docs/endpoint.md).
 
-### Upgrade to 0.4.0
+### Upgrade to 0.4.1
 
 Update the Skadi Engine before distributing the matching plugin. Existing connections keep their original permissions. Restart the harness after updating the plugin. For map edits, reconnect and explicitly select **Edit the Enterprise Map and company statement** and **Read the map, risks, controls, and AI Review drafts** for the chosen audit. Existing evidence and review tools also work with an older supported Engine.
 
@@ -54,7 +54,7 @@ codex plugin add skadi@skadi-mcp
 claude plugin update skadi@skadi-mcp
 ```
 
-Restart the CLI and verify version 0.4.0. List the selected audits and reconnect if needed. Keep the marketplace and cache private and trusted. Anyone able to change the executable plugin can act with your access.
+Restart the CLI and verify version 0.4.1. List the selected audits and reconnect if needed. Keep the marketplace and cache private and trusted. Anyone able to change the executable plugin can act with your access.
 
 ## Connect and disconnect
 

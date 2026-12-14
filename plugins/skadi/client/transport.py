@@ -42,6 +42,9 @@ def origin(url):
     return url[:-4]
 
 
+VERSION = "0.4.1"
+
+
 SCOPES = (
     "audits:read evidence:read evidence:write assessment:read assessment:write "
     "map:confirm cpa:read cpa:submit responses:write"
@@ -160,7 +163,7 @@ class Service:
         )
 
     def request(self, path, *, data=None, form=None, token=None, upload=None):
-        headers = {"Accept": "application/json"}
+        headers = {"Accept": "application/json", "User-Agent": f"Skadi-MCP/{VERSION}"}
         body = None
         if token is not None:
             headers["Authorization"] = "Bearer " + token

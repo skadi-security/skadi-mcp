@@ -12,7 +12,7 @@ from batch import MAX_FILES, upload_batch  # noqa: E402
 from evidence import AUTH_ERRORS, upload  # noqa: E402
 from oauth import Connection  # noqa: E402
 from storage import locked  # noqa: E402
-from transport import Refused, Service, require  # noqa: E402
+from transport import VERSION, Refused, Service, require  # noqa: E402
 
 REMOTE = json.loads((HERE / "catalog.json").read_text(encoding="utf-8"))
 NAMES = {tool["name"]: set(tool["inputSchema"]["properties"]) for tool in REMOTE}
@@ -143,7 +143,7 @@ class Server:
             version = params.get("protocolVersion")
             reply["result"] = {
                 "protocolVersion": version if version in PROTOCOLS else PROTOCOLS[0],
-                "serverInfo": {"name": "skadi", "version": "0.4.0"},
+                "serverInfo": {"name": "skadi", "version": VERSION},
                 "capabilities": {"tools": {}},
                 "instructions": (
                     "Use skadi_connect for browser authorization. Verify the selected audit before writes. "

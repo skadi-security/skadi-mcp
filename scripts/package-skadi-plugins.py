@@ -9,7 +9,7 @@ import sys
 
 SOURCE = Path(__file__).resolve().parents[1] / "plugins" / "skadi"
 sys.path.insert(0, str(SOURCE / "client"))
-from transport import origin  # noqa: E402
+from transport import VERSION, origin  # noqa: E402
 
 MARKETPLACE = "skadi-mcp"
 
@@ -41,7 +41,7 @@ def main() -> None:
         shutil.copyfile(source / skill, plugin / skill)
     manifest = {
         "name": "skadi",
-        "version": "0.4.0",
+        "version": VERSION,
         "description": "Work in existing Skadi audits with evidence, AI Review, and CPA follow-ups.",
     }
 
