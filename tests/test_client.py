@@ -22,7 +22,7 @@ import evidence
 import main
 import oauth
 import storage
-from transport import MAP_EDIT_SCOPE, Refused, SCOPES, Service, origin
+from transport import MAP_EDIT_SCOPE, VERSION, Refused, SCOPES, Service, origin
 
 URL = "https://example.org/mcp"
 OP = "a" * 32
@@ -512,6 +512,35 @@ class AuthorizationTests(unittest.TestCase):
             for handler in (upload, browser, child):
                 handler.assert_not_called()
 
+    def test_requests_identify_client_and_preserve_transport_details(self):
+        chunks = iter([b"one", b"two"])
+        cases = (
+            ("/.well-known/oauth-authorization-server", {}, "GET", None,
+             {"Accept": "application/json"}),
+            ("/token", {"form": {"code": "example"}}, "POST", b"code=example",
+             {"Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded"}),
+            ("/mcp", {"data": {"method": "tools/list"}, "token": TOKEN}, "POST",
+             b'{"method":"tools/list"}', {"Accept": "application/json, text/event-stream",
+             "MCP-Protocol-Version": "2025-11-25", "Content-Type": "application/json",
+             "Authorization": "Bearer " + TOKEN}),
+            ("/mcp/uploads/example", {"upload": ("application/octet-stream", 6, chunks)},
+             "POST", chunks, {"Accept": "application/json", "Content-Type": "application/octet-stream",
+             "Content-Length": "6"}),
+        )
+        with patch("http.client.HTTPSConnection") as connection, patch("threading.Timer"):
+            response = connection.return_value.getresponse.return_value
+            response.status = 200
+            response.headers.get_content_type.return_value = "application/json"
+            response.read.return_value = b"{}"
+            service = Service(URL)
+            for path, kwargs, method, body, headers in cases:
+                with self.subTest(path=path):
+                    service.request(path, **kwargs)
+                    connection.return_value.request.assert_called_with(
+                        method, path, body, {**headers, "User-Agent": f"Skadi-MCP/{VERSION}"}
+                    )
+            self.assertEqual(list(chunks), [b"one", b"two"])
+
     def test_no_redirect_follow_or_pass_through_of_response_body(self):
         with patch("http.client.HTTPSConnection") as connection:
             response = connection.return_value.getresponse.return_value
@@ -581,7 +610,7 @@ class Packaging(unittest.TestCase):
                 )
                 self.assertEqual(proc.stderr, "")
                 init, listing = [json.loads(line)["result"] for line in proc.stdout.splitlines()]
-                self.assertEqual(init["serverInfo"]["version"], "0.4.0")
+                self.assertEqual(init["serverInfo"]["version"], VERSION)
                 self.assertEqual(len(listing["tools"]), 33)
                 tools = {tool["name"]: tool for tool in listing["tools"]}
                 self.assertIn("outputSchema", tools["list_enterprise_map_items"])
