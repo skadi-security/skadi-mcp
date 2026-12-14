@@ -39,11 +39,15 @@ Use a stable `idempotency_key` per action where required. Follow durable operati
 
 ## Prepare and upload selected evidence
 
-For the first map, file choices or gaps, read the [starter checklist and fields](references/starter-pack.md). Use authorized source connectors only for read-only extraction. Record what each file shows, source system, environment, scope, actual as-of date or period and filters.
+For the first map, folder layout, file choices or gaps, read the [starter checklist and fields](references/starter-pack.md). Use authorized source connectors only for read-only extraction. Record what each file shows, source system, environment, scope, actual as-of date or period and filters.
+
+**Keep audits separate.** Verify the engagement first. At collection time, save authorized copies in a private folder named for that engagement within the user-approved destination. Use a recognizable, filesystem-safe title. For collisions or unsuitable titles, add the audit period or another user-verified identifier. Group actual material by subject or by source and period. If you cannot choose the destination with authorization, ask the user to save or place the files there.
 
 Have the user prepare, select and review each final copy and ZIP member before transfer. Exclude passwords, API keys, tokens, cookies, private keys, MFA codes, secret links and unnecessary personal or customer data from screenshots, files, exports, hidden layers and metadata. Advise the user to permanently remove sensitive pixels and flatten screenshots, apply actual PDF redactions and sanitize hidden content, and delete sensitive sheets or columns. Have them verify removal in the final copy. Retain essential fields, dates, outcomes, source, scope and exceptions. Stop if disclosure would distort the record.
 
-**Only the plugin reads local files for transfer.** Never inspect, enumerate, read, expose, move, encode or transfer local evidence yourself. Never use a shell or alternate channel, change directory settings or assume secret scanning. Have the user place files directly in a trusted private directory (default `~/Skadi Evidence`) and explicitly authorize the absolute paths and target audit. Never infer paths.
+**Only the plugin reads local files for transfer.** Never scan, open, enumerate, read, expose, move, reassign, encode or transfer local evidence yourself. Never use a shell or alternate channel, change directory settings or assume secret scanning. Folder organization grants no permission to generate evidence or automatically upload or re-upload files.
+
+The user must explicitly select reviewed copies by absolute path for the verified `engagement_id`. Never infer paths. Each file must sit directly in `~/Skadi Evidence` or a dedicated private root explicitly configured by the user under their home directory. Uploads are nonrecursive. A nested `Upload Ready` folder requires its own root entry. Never edit `roots.json` or suggest broad roots.
 
 - One file — call `upload_local_evidence` with only `engagement_id`, `file_path` on this Mac and optional stable `idempotency_key`.
 - Several — call `upload_local_evidence_batch` once per group of up to four with one verified `engagement_id`, ordered `file_paths` and optional stable group key. Duplicates are skipped.

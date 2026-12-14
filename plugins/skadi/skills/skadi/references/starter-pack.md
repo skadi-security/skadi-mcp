@@ -41,6 +41,23 @@ Vendor | Service | Relationship | Data handled | Owner
 Record ID | Date and time | System | Action | Decision | Outcome | Exceptions
 ```
 
+## Organize local copies by engagement
+
+After verifying the engagement, use its title and period within the approved destination. For example, for “Atlas SOC 2” in Q1 2026, the user could keep authorized copies together like this.
+
+```text
+/Users/example/Skadi Audits/Atlas SOC 2 2026 Q1/
+    System Description/
+    Policies/
+    Period Records/
+    Upload Ready/
+        Access-reviews-prod-2026-Q1.csv
+```
+
+Use private subfolders only for material collected. Group by source and period if clearer. Ask the user to place files there if the download location is outside your control. Never reorganize existing local files on your own.
+
+To upload from this example, the user can configure just `/Users/example/Skadi Audits/Atlas SOC 2 2026 Q1/Upload Ready` as a dedicated private root following the [public README](https://github.com/skadi-security/skadi-mcp/blob/main/README.md#files-and-limits). The user controls `~/.skadi-mcp/roots.json`. A parent root never covers nested files. Have the user place only selected, reviewed copies directly in that folder and specify each absolute file path and the intended audit. A folder name never establishes audit identity or upload consent.
+
 ## Choose copies and check coverage
 
 Prefer text-readable PDF, DOCX or Markdown for documents, CSV or XLSX for tables, CSV, JSON or JSONL for logs and exports, and readable PNG or JPEG for captures. Local upload accepts CSV but excludes JSON and JSONL. Preserve native originals and ask for an existing supported export or use the browser only if it accepts the format. Never disguise a file by renaming it. A supported ZIP is optional. Have the user review each sanitized copy and every member before upload.
