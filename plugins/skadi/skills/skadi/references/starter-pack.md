@@ -1,6 +1,8 @@
 # First Enterprise Map starter pack
 
-Use existing material that describes the systems in scope. Ask for the version actually in force on the **Type I** as-of date or all applicable versions across the **Type II** period, including effective dates and actual change points. Record gaps if unavailable. Never substitute later versions or draft, generate, re-create, backdate or retroactively approve policies, procedures, risk or control registers, records or other evidence for the audit. Collect genuine records of execution separately. A policy date or approval cannot show that a control operated.
+Use existing originals that describe the systems in scope. Ask for the version actually in force on the **Type I** as-of date or all applicable versions across the **Type II** period, including effective dates and actual change points. Record gaps if unavailable. Never substitute later versions or draft, generate, re-create, backdate or retroactively approve policies, procedures, risk or control registers, records or other evidence for the audit. Collect genuine records of execution separately. A policy date or approval cannot show that a control operated.
+
+Prefer direct, unannotated screenshots of source dashboards or panels that safely show the relevant context. Capture each view separately. If screenshots are unavailable or insufficient, save one original download, unchanged native export or existing original per file. Keep its filename and bytes. Use an authorized source browser, read-only Bash or CLI, or another authorized source MCP. A source CLI or MCP can deliver the original download bytes. For example, keep an identity provider's downloaded `Access-reviews-prod-2026-Q1.jsonl` in approved storage. Never copy its event fields from a tool response into a new JSONL file, even if every field matches. Never summarize, reconstruct, merge, annotate, stitch, reserialize, convert or add descriptions to evidence. Keep file notes and descriptions separately.
 
 ## What to look for
 
@@ -18,14 +20,14 @@ Filenames, formats and file counts are suggestions. Coherent sections of one exi
 | Vendors and subprocessors (`vendors_and_subprocessors`) | `Service-vendors-Q1.xlsx` | Each dependency, service provided, relationship or responsibility, data handled and owner where available. |
 | Records from the audit period (`period_records`) | `Access-reviews-prod-2026-Q1.csv` | Dated tickets, completed access reviews, change approvals or logs showing actual actions, decisions, outcomes and exceptions. Initial samples cannot establish operation throughout the period. |
 
-## System Description and register fields
+## Fields to find in existing originals
 
-**Sole drafting exception** — If the organization lacks a suitable System Description, help assemble a new one from existing sources and verified facts. Label it as newly assembled, date it truthfully, state the coverage period or as-of date, cite sources, flag unresolved facts and have the owner verify it. Never present it as a contemporaneous original or evidence of control operation. Maintain read-only source access, authenticity and confidentiality throughout.
+Record a missing historical System Description as a gap. If the user specifically requests a new System Description, help prepare it from verified sources, cite those sources, flag uncertainties and state its coverage. Clearly label it as newly prepared, give the actual preparation date and have the owner review it. Use the local Skadi MCP client to upload the reviewed file as a System Description only on the user's explicit selection for the verified audit. Never use it as historical proof of operation. This exception applies only to the System Description.
 
-Use these headings for that narrative. Record each flow in its actual direction.
+Look for these details in an existing description. Preserve the source's actual flow directions.
 
 ```text
-Preparation date | Coverage | Owner verification | Sources | Unresolved facts
+Version or effective date | Coverage | Owner or approval if documented
 Service | Purpose | Users | In scope | Out of scope | Environments
 System or store | Environment | Function | Data types | External dependencies
 From | To | Data type | Purpose | Source and section
@@ -60,14 +62,66 @@ To upload from this example, the user can configure just `/Users/example/Skadi A
 
 ## Choose copies and check coverage
 
-Prefer text-readable PDF, DOCX or Markdown for documents, CSV or XLSX for tables, CSV, JSON or JSONL for logs and exports, and readable PNG or JPEG for captures. Local upload accepts CSV but excludes JSON and JSONL. Preserve native originals and ask for an existing supported export or use the browser only if it accepts the format. Never disguise a file by renaming it. A supported ZIP is optional. Have the user review each sanitized copy and every member before upload.
+Prefer a readable PNG or JPEG for direct screenshots. Eligible native files can include a text-readable PDF or DOCX policy, an XLSX register or a source CSV, TSV or TXT export. JSON, JSONL, NDJSON, LOG, YAML, YML and XML can be original source downloads. Their extensions are outside the local upload allowlist. Keep unsafe or unsupported originals in approved storage. If the source offers a safe direct CSV export that covers the need, collect it as a separate original. A safe direct screenshot may also cover the need. Record a gap when suitable material is unavailable. Never leak, silently alter, convert, rename or wrap a file in ZIP to bypass intake rules. Have the user review each file and every member of an existing eligible ZIP for sensitive content. See the [local file limits](https://github.com/skadi-security/skadi-mcp/blob/main/README.md#files-and-limits).
 
-Use simple ASCII filenames identifying subject, environment and date or period. An optional index can track provenance separately from the evidence.
+Keep each source filename. Use originals with eligible ASCII filenames and request a supported direct source export if the name cannot be accepted. An optional index can track provenance separately from the evidence.
 
 ```text
-Filename | Source system | Environment | Scope | As-of date or period | What it shows | Filters and sampling | Redactions and other changes
+Filename | Source system | Environment | Scope | As-of date or period | What it shows | Source filters and sampling | Coverage limits
 ```
 
-Check `list_evidence` and `get_evidence` for successful intake. Identify checklist items you could not locate and distinguish them from gaps reported in Skadi or a build response. Intake status alone establishes neither coverage nor sufficiency. Never assume intake metadata includes a needs assessment.
+Verify receipts with `get_evidence_upload` when an operation ID is available. Check `list_evidence` and `get_evidence` in the selected audit for current intake. Identify checklist items you could not locate and distinguish them from gaps reported in Skadi or a build response. Intake status alone establishes neither coverage nor sufficiency. Never assume intake metadata includes a needs assessment.
 
 Ask specifically for what is missing, such as “Can the owner provide the access policy in force before the May revision, including its effective date?” Recheck intake after additions. If the user wants to proceed with gaps, explain the exact missing needs reported by Skadi and obtain agreement to that set before passing it to `start_map_build` in `acknowledge_missing_evidence_needs`. If the set is unclear or changes, verify it again with the user. Never guess or acknowledge every category by default.
+
+## Upload examples
+
+Use the locally installed Skadi MCP client for all Skadi actions in these examples. Browser sign-in grants access. The user separately confirms the audit and period and selects reviewed absolute paths for transfer. If a required tool or permission is unavailable, stop and explain setup or access. The local upload tools are the only transfer route.
+
+### First upload to the Evidence library
+
+For the verified audit `atlas-q1`, the user selects a direct panel capture and a CSV export downloaded unchanged from the source. Pass their reviewed paths to `upload_local_evidence_batch`.
+
+```json
+{
+  "engagement_id": "atlas-q1",
+  "file_paths": [
+    "/Users/example/Skadi Evidence/Access-review-prod-2026-Q1.png",
+    "/Users/example/Skadi Evidence/Access-reviews-prod-2026-Q1.csv"
+  ],
+  "idempotency_key": "atlas-q1-initial-01"
+}
+```
+
+Check batch receipts and current intake. If the PNG is `ready` and the CSV is still processing, report both states. Both files go to the Evidence library. Leave controls unlinked.
+
+### Upload a newly prepared System Description
+
+The user specifically requested a new System Description for `atlas-q1`. Its title marks it as newly prepared, its actual preparation date and coverage are visible, and it cites verified sources. The owner reviews it and the user explicitly selects the reviewed file for upload as a System Description. Call `upload_local_evidence`.
+
+```json
+{
+  "engagement_id": "atlas-q1",
+  "file_path": "/Users/example/Skadi Evidence/System Description - Prepared 2026-04-15.pdf",
+  "idempotency_key": "atlas-q1-system-description-01"
+}
+```
+
+Verify the upload and intake. Keep the historical System Description gap visible and never cite the new description as historical proof of operation.
+
+### Add evidence to a specific control
+
+The user asks to attach a reviewed access review capture to the Atlas Q1 production access review control. Resolve the control with `list_controls` and `get_control` in `atlas-q1`, and ask if multiple controls fit. Once confirmed, reuse the existing evidence ID if the original is already verified in this audit. Otherwise call `upload_local_evidence` with `engagement_id`, the reviewed `file_path` and an optional stable upload key. Verify the receipt and match the evidence ID through `list_evidence` and `get_evidence`.
+
+When `get_evidence` confirms `ready` and the file is still unlinked, call `update_control_response` with the verified control key and evidence ID. Use a separate stable key for each link and omit `explanation`.
+
+```json
+{
+  "engagement_id": "atlas-q1",
+  "control_key": "ACCESS-04",
+  "evidence_id": "evidence-access-review-q1",
+  "idempotency_key": "atlas-q1-access-04-link-01"
+}
+```
+
+Re-read `get_control` to confirm the attachment. If it fails or remains unverified, report the uploaded file and unresolved link separately. Keep the verified evidence ID for a linking retry and skip re-upload.
